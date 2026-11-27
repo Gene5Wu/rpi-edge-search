@@ -1044,6 +1044,83 @@ resolutions, and INT8. That is now the highest-value remaining experiment.
 
 ---
 
+### Step 15 — Raspberry Pi 4B measurements (completed this step)
+
+The hardware layer of the design is now real. `benchmarks/pi4b_2gb_reference.csv`
+contains 18 configurations measured on the target device, `source=raspberry_pi_4b`,
+`Linux aarch64`, 40 images per configuration, isolated process per run.
+
+**Consistency check first.** The smoke run (5 images) reported 402 ms for
+`yolov5n@640/4-thread`; the full sweep reported 411 ms for the same
+configuration. Two independent runs agreeing within 2% is the reason to trust
+the rest of the table.
+
+**What the Pi changed.**
+
+| | laptop (i9-13900HX) | Raspberry Pi 4B | ratio |
+|---|---|---|---|
+| `yolov5n@320`, 4 threads | 6.3 ms | 93.4 ms | 14.9x |
+| `yolov5n@640`, 4 threads | 22.0 ms | 410.5 ms | 18.6x |
+| `yolov5s@320`, 4 threads | 13.4 ms | 261.8 ms | 19.5x |
+| `yolov5s@640`, 4 threads | 49.4 ms | 1082.8 ms | 21.9x |
+
+Memory is 102--187 MB, close to the laptop figures because the weights dominate
+and the runtime baseline is the same order.
+
+**Search results on the target device** (500 ms cap -- the realistic edge budget,
+since the Pi takes 93 ms to 2.3 s per image): 11 of 18 configurations are
+feasible and the feasible oracle is 0.6331 (`yolov5s@416/4-thread`).
+
+```text
+        predictor  n_feasible  spearman_all  spearman_feasible_only
+          pred_macs          11        0.9429                 0.9238
+       score_no_res          11        1.0000                 1.0000
+       score_full          11        0.2414                 0.9770
+   score_no_capacity       11       -0.8935                -0.9258
+```
+
+The pattern from the laptop repeats exactly: on the whole pool the full score
+correlates poorly (0.24) because it demotes configurations that miss the cap,
+but **restricted to deployable configurations it reaches 0.977**, ahead of the
+MAC proxy at 0.924. The capacity term is again doing the work: removing it gives
+-0.926.
+
+**Proxy comparison on the Pi data** repeats the earlier finding: `heur[macs]`
+ties `heur[nsc]` at every budget. The accuracy values are identical to the
+laptop run because accuracy does not depend on the CPU; only feasibility moves.
+
+**Resource model validation** (`scripts/validate_resource_model.py`, new):
+
+```text
+                        throughput (MAC/s/thread)   prior MAPE   fitted MAPE   Spearman
+Raspberry Pi 4B                  2.42e9                  38.2%        22.1%      0.9525
+laptop (i9-13900HX)              7.08e10                 959.0%        18.7%      0.9649
+```
+
+This is the hardware-validation result the proposal promised, and it is
+deliberately two-sided:
+
+* **The ordering survives.** Predicted and measured latency have Spearman 0.95
+  (Pi) and 0.96 (laptop). The ranking the search depends on is portable, which is
+  the property the method actually needs.
+* **The absolute scale does not.** One constant differs by **17.7x** between the
+  two devices, and the prior as shipped is off by 38% on the Pi and 959% on the
+  laptop. Any claim of the form "this configuration will run at X ms" is
+  therefore device-specific; only "this configuration is faster than that one"
+  transfers.
+
+**Test bug fixed along the way.** With a latency cap active, `check_score.py`
+asserted that the score always rises with model size, which is the opposite of
+the intended behaviour once a large model violates the cap. The check now picks
+the highest resolution at which both variants are predicted feasible, and a new
+check asserts the constrained behaviour directly (an infeasible model must rank
+below a feasible one).
+
+`python scripts/reproduce.py --table benchmarks/pi4b_2gb_reference.csv
+--precisions fp32 --max-latency 500` now reports **9/9 PASS**.
+
+---
+
 ## 4. Repository Map (current)
 
 ```text

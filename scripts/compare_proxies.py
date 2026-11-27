@@ -75,6 +75,10 @@ def main(argv=None) -> int:
     parser.add_argument("--budgets", type=int, nargs="+", default=[4, 8, 12])
     parser.add_argument("--seeds", type=int, default=30)
     parser.add_argument("--precisions", nargs="+", default=None)
+    parser.add_argument("--max-latency", type=float, default=None,
+                        help="adds one constrained scenario with this latency cap")
+    parser.add_argument("--max-memory", type=float, default=None,
+                        help="the same scenario also caps memory at this value")
     parser.add_argument("--out", default=None)
     args = parser.parse_args(argv)
 
@@ -91,11 +95,14 @@ def main(argv=None) -> int:
     measured = [table.get(c.config_id) for c in configs]
     accuracy = [m.accuracy for m in measured]
 
-    scenarios = [
-        ("unconstrained", None, None),
-        ("latency 25ms", 25.0, None),
-        ("latency 25ms + memory 140MB", 25.0, 140.0),
-    ]
+    scenarios = [("unconstrained", None, None)]
+    if args.max_latency is not None or args.max_memory is not None:
+        parts = []
+        if args.max_latency is not None:
+            parts.append(f"latency {args.max_latency:g}ms")
+        if args.max_memory is not None:
+            parts.append(f"memory {args.max_memory:g}MB")
+        scenarios.append((" + ".join(parts), args.max_latency, args.max_memory))
 
     rows: List[Dict[str, object]] = []
     rank_rows: List[Dict[str, object]] = []

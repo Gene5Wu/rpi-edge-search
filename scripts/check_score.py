@@ -100,10 +100,47 @@ def main(argv=None) -> int:
                                   precision="int8", threads=4))["pred_memory_mb"]
     check(f"INT8 lowers memory ({mem_fp32:.1f} -> {mem_int8:.1f} MB)", mem_int8 < mem_fp32)
 
-    # score increases with model size
-    s_n = scorer.score(by(configs, model="yolov5n", resolution=640, precision="fp32", threads=4))
-    s_m = scorer.score(by(configs, model="yolov5m", resolution=640, precision="fp32", threads=4))
-    check(f"score rises with model size ({s_n:.4f} -> {s_m:.4f})", s_m > s_n)
+    # Score increases with model size -- but only among configurations that are
+    # actually predicted to fit. Under a hard cap a larger model that violates
+    # the cap is *supposed* to rank below a smaller feasible one, so comparing
+    # at a fixed resolution would test the opposite of the intended behaviour.
+    def predicted_latency(config):
+        return scorer.describe(config)["pred_latency_ms"]
+
+    safe_resolution = None
+    for candidate_resolution in (640, 416, 320):
+        small = by(configs, model="yolov5n", resolution=candidate_resolution,
+                   precision="fp32", threads=4)
+        large = by(configs, model="yolov5m", resolution=candidate_resolution,
+                   precision="fp32", threads=4)
+        if args.max_latency is None or (
+            predicted_latency(small) <= args.max_latency
+            and predicted_latency(large) <= args.max_latency
+        ):
+            safe_resolution = candidate_resolution
+            break
+
+    if safe_resolution is None:
+        print("[SKIP] score rises with model size (no resolution keeps both models feasible)")
+    else:
+        s_n = scorer.score(by(configs, model="yolov5n", resolution=safe_resolution,
+                              precision="fp32", threads=4))
+        s_m = scorer.score(by(configs, model="yolov5m", resolution=safe_resolution,
+                              precision="fp32", threads=4))
+        check(f"score rises with model size at {safe_resolution}px "
+              f"({s_n:.4f} -> {s_m:.4f})", s_m > s_n)
+
+    # Under a hard cap the score must demote a configuration that misses it.
+    if args.max_latency is not None:
+        feasible_n = by(configs, model="yolov5n", resolution=320,
+                        precision="fp32", threads=4)
+        infeasible_m = by(configs, model="yolov5m", resolution=640,
+                          precision="fp32", threads=4)
+        if predicted_latency(infeasible_m) > args.max_latency >= predicted_latency(feasible_n):
+            s_feasible = scorer.score(feasible_n)
+            s_infeasible = scorer.score(infeasible_m)
+            check(f"constrained: infeasible model ranks below a feasible one "
+                  f"({s_infeasible:.4f} < {s_feasible:.4f})", s_infeasible < s_feasible)
 
     # score increases with resolution (capacity term dominates the resource penalty)
     s_320 = scorer.score(by(configs, model="yolov5s", resolution=320, precision="fp32", threads=4))

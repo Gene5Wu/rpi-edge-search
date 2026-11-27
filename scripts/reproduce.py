@@ -86,6 +86,8 @@ def main(argv=None) -> int:
                                    "--seeds", str(args.seeds),
                                    "--out", str(Path(args.out) / "multiseed.csv")]
          + constraints + precision_filter),
+        ("resource model validation", [python, "scripts/validate_resource_model.py",
+                                       "--table", table] + precision_filter),
     ]
 
     print("=" * 78)

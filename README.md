@@ -59,7 +59,7 @@ rpi-edge-search/
 │   ├── README.md                 # table schema and rules
 │   ├── synthetic_demo.csv        # placeholder, pipeline testing only
 │   ├── laptop_fp32.csv           # MEASURED: 18 configs, COCO mAP + latency
-│   └── pi4b_2gb_reference.csv    # Raspberry Pi measurements (later)
+│   └── pi4b_2gb_reference.csv    # MEASURED on Raspberry Pi 4B (18 configs)
 ├── models/
 │   ├── README.md
 │   └── download_models.py        # optional ONNX export
@@ -76,6 +76,7 @@ rpi-edge-search/
 │   ├── run_search.py
 │   ├── run_multiseed.py          # mean/std/feasible-success over 30 seeds
 │   ├── compare_proxies.py        # NSC vs MACs vs params as accuracy proxy
+│   ├── validate_resource_model.py # predicted vs measured latency/memory
 │   ├── make_figures.py
 │   ├── make_synthetic_benchmark.py
 │   ├── prepare_coco_subset.py     # fixed COCO val subset
