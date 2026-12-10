@@ -19,9 +19,21 @@ python -m pip install -r requirements-lock.txt
 python scripts/reproduce_all.py
 ```
 
-This runs the analysis, checks that every value the report quotes still reproduces, and rebuilds `report/final_report.pdf`. It takes roughly 15 seconds after installation. Useful flags: `--skip-pdf` when XeLaTeX is unavailable, `--self-check` to also run the numerical and evaluator test suite.
+This runs the analysis, checks that every value the report quotes still reproduces, and prints the remaining steps. It takes roughly 15 seconds after installation and does **not** build the PDF: LaTeX is not part of the Python environment, so that step is left to you. Add `--self-check` to also run the numerical and evaluator test suite.
 
-If a quoted value drifts, the script prints `FAIL` for that value and exits non-zero rather than quietly producing a PDF that disagrees with the prose.
+If a quoted value drifts, the script prints `FAIL` for that value and exits non-zero rather than quietly producing numbers that disagree with the prose.
+
+### Build the PDF
+
+Two passes are needed so the references settle:
+
+```sh
+cd report
+xelatex -halt-on-error final_report.tex
+xelatex -halt-on-error final_report.tex
+```
+
+Expected result: **four A4 pages in total, including references.** This requires XeLaTeX with Times New Roman installed. The prebuilt `report/final_report.pdf` is committed, so the report can be read without building it.
 
 ### Where each result comes from
 
@@ -40,16 +52,13 @@ If a quoted value drifts, the script prints `FAIL` for that value and exits non-
 
 ### Manual steps
 
-To watch each stage instead:
+To watch each stage instead of using the wrapper:
 
 ```sh
 python scripts/final_experiment.py      # tables, Figure 1 and summary.json
-cd report
-xelatex -halt-on-error final_report.tex
-xelatex -halt-on-error final_report.tex
 ```
 
-`final_experiment.py` writes the following under `results/final/`:
+then build the PDF as described above. `final_experiment.py` writes the following under `results/final/`:
 
 | Output | Expected result |
 |---|---|
@@ -58,9 +67,18 @@ xelatex -halt-on-error final_report.tex
 | `summary.json` | Table 2 selections (s/416/4 and s/320/4), 11 and 8 feasible, zero feasibility changes, held-out mAP@0.5 of 0.6065 and 0.5419, zero held-out regret |
 | Replay timing in the summary | Median of 100 four-query searches after one warm-up with scorer and table in memory. Approximately 0.1 ms in the report environment; machine-dependent |
 
-Expected PDF: four A4 pages in total, including references. Compilation takes a few seconds, and the prebuilt PDF is committed.
-
 Random/greedy accuracy and regret are conditional on finding a feasible configuration. Always read them alongside the success rate. Blank accuracy cells indicate zero successes. The exhaustive oracle uses all 18 outcomes. Hardware costs are charged as distinct configuration queries in search; the archived 889.37 s wall time is for one complete physical sweep.
+
+## Measurement provenance
+
+Two kinds of measurement were combined, and they were taken on different machines.
+
+**Detection accuracy** was evaluated on the author's laptop, from ONNX Runtime inference on the fixed COCO image panels. Accuracy does not depend on which CPU runs the inference, because the models, images and preprocessing are identical, so each accuracy value is shared across thread settings.
+
+**Latency and peak memory** were measured on the target device, a **Raspberry Pi 4 Model B with 2 GB of RAM**, running **64-bit Raspberry Pi OS** (`Linux aarch64`, as recorded by the measurement script). Both archived sweeps on that board were performed by the author. Each configuration ran in its own process, so a large model could not inflate the reading taken after it.
+
+`scripts/benchmark_pi.py` records the exact device model, operating system, Python and onnxruntime versions of the measuring machine in the CSV `notes` column. The two archived sweeps were collected before that field existed, so their notes record only `Linux aarch64`; a future sweep will carry the full string automatically. Model accuracy, by contrast, was produced with the ONNX exports described below.
+
 
 ## Data and implementation
 

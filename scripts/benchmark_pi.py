@@ -57,6 +57,53 @@ from search_space import enumerate_configs, load_space  # noqa: E402
 # ---------------------------------------------------------------------------
 # Platform identification
 # ---------------------------------------------------------------------------
+def device_model() -> str:
+    """Human-readable hardware name, e.g. 'Raspberry Pi 4 Model B Rev 1.5'."""
+    model_file = Path("/proc/device-tree/model")
+    if model_file.exists():
+        try:
+            return model_file.read_text(errors="ignore").strip("\x00").strip()
+        except OSError:
+            pass
+    if platform.system() == "Linux":
+        try:
+            for line in Path("/proc/cpuinfo").read_text(errors="ignore").splitlines():
+                if line.lower().startswith(("model name", "hardware")):
+                    return line.split(":", 1)[1].strip()
+        except OSError:
+            pass
+    return platform.machine()
+
+
+def os_pretty_name() -> str:
+    """Distribution name from /etc/os-release, else the kernel string."""
+    release_file = Path("/etc/os-release")
+    if release_file.exists():
+        try:
+            for line in release_file.read_text(errors="ignore").splitlines():
+                if line.startswith("PRETTY_NAME="):
+                    return line.split("=", 1)[1].strip().strip('"')
+        except OSError:
+            pass
+    return f"{platform.system()} {platform.release()}"
+
+
+def provenance() -> str:
+    """Device plus software stack, recorded with every measurement row.
+
+    A latency number without the machine and the inference-library version is
+    not reproducible, so this goes into the CSV notes rather than being assumed.
+    """
+    parts = [device_model(), os_pretty_name(), f"Python {platform.python_version()}"]
+    try:
+        import onnxruntime as ort
+
+        parts.append(f"onnxruntime {ort.__version__}")
+    except ImportError:  # pragma: no cover - the child always has it
+        pass
+    return " | ".join(part for part in parts if part)
+
+
 def detect_platform_source() -> str:
     """Best-effort label for where this measurement was taken."""
     machine = platform.machine().lower()
@@ -227,6 +274,7 @@ def run_single_configuration(args) -> int:
         "num_timings": metrics["num_timings"],
         "platform": platform.machine(),
         "platform_system": platform.system(),
+        "hardware": provenance(),
     }
     print("RESULT_JSON " + json.dumps(payload))
     return 0
@@ -359,7 +407,7 @@ def main(argv=None) -> int:
             "memory_mb": round(payload["memory_mb"], 1),
             "num_images": args.num_images,
             "source": source,
-            "notes": f"{payload['platform_system']} {payload['platform']}, "
+            "notes": f"{payload.get('hardware') or payload['platform_system']}, "
                      f"{payload['num_timings']} timed runs, isolated process",
         })
         print(f"  {config.config_id:<26} {payload['latency_median_ms']:8.1f} ms  "

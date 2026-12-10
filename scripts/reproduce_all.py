@@ -2,7 +2,8 @@
 
 The report is generated from archived measurements, not from new runs, so
 reproducing it needs no GPU, no detector and no Raspberry Pi -- only the four
-packages in ``requirements-lock.txt`` and XeLaTeX for the PDF.
+packages in ``requirements-lock.txt``. The PDF is built by hand afterwards; this
+script prints the recipe rather than running LaTeX.
 
 This is a thin orchestrator. It deliberately does not re-implement any analysis:
 it calls the same scripts the README documents, in the same order, and then
@@ -12,7 +13,6 @@ values the report quotes. A silent divergence is the failure mode worth catching
 Usage
 -----
     python scripts/reproduce_all.py
-    python scripts/reproduce_all.py --skip-pdf
     python scripts/reproduce_all.py --self-check     # also run the test suite
 """
 
@@ -28,7 +28,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "results" / "final"
-REPORT = ROOT / "report"
 
 #: Values the final report quotes. If the analysis drifts, one of these breaks.
 EXPECTED = {
@@ -127,24 +126,26 @@ def verify() -> dict:
 
 
 def build_pdf() -> None:
+    """Print the PDF recipe instead of running it.
+
+    LaTeX is not part of the Python environment and may be missing or configured
+    differently on the reader's machine, so the report is built by hand. The
+    committed ``report/final_report.pdf`` is the reference output.
+    """
     xelatex = shutil.which("xelatex")
+    print("\nBuilding the PDF (manual step, not run by this script)")
+    print("  The report needs XeLaTeX with Times New Roman installed.")
     if xelatex is None:
-        print("\nXeLaTeX not found: skipping the PDF. The report also needs Times "
-              "New Roman installed.", file=sys.stderr)
-        print("Install TeX Live / MiKTeX, or use the committed report/final_report.pdf.")
-        return
-    # Two passes so references and cross-references settle.
-    run("PDF pass 1", [xelatex, "-interaction=nonstopmode", "final_report.tex"], REPORT)
-    run("PDF pass 2", [xelatex, "-interaction=nonstopmode", "final_report.tex"], REPORT)
-    for suffix in ("aux", "log", "out"):
-        (REPORT / f"final_report.{suffix}").unlink(missing_ok=True)
-    print(f"  wrote {(REPORT / 'final_report.pdf').relative_to(ROOT)}")
+        print("  XeLaTeX was not found on PATH, so this step is not available here.")
+        print("  The committed report/final_report.pdf can be read as is.")
+    print("    cd report")
+    print("    xelatex -halt-on-error final_report.tex")
+    print("    xelatex -halt-on-error final_report.tex")
+    print("  Two passes are needed for the references. Expected result: four A4 pages.")
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--skip-pdf", action="store_true",
-                        help="regenerate the results but not the PDF")
     parser.add_argument("--self-check", action="store_true",
                         help="also run the numerical and evaluator self-checks")
     args = parser.parse_args(argv)
@@ -163,8 +164,7 @@ def main(argv=None) -> int:
              "--table", str(ROOT / "benchmarks" / "pi4b_2gb_reference.csv"),
              "--precisions", "fp32", "--max-latency", "500", "--quick"], ROOT)
 
-    if not args.skip_pdf:
-        build_pdf()
+    build_pdf()
 
     print("\n" + "=" * 78)
     print("Done. Where each result comes from:")
