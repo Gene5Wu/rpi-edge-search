@@ -36,7 +36,7 @@ xelatex -halt-on-error final_report.tex
 xelatex -halt-on-error final_report.tex
 ```
 
-Expected: four A4 body pages plus one references page. Compilation takes a few seconds. The prebuilt PDF is included.
+Expected: four A4 pages in total, including references. Compilation takes a few seconds. The prebuilt PDF is included.
 
 ## Data and implementation
 

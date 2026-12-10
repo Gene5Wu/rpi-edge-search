@@ -23,7 +23,6 @@ The latency-only scenario omits the memory constraint. Regret is the difference 
 
 \textbf{Contribution.} I adapted the course's neural spectral capacity (NSC) ranking idea \cite{course,nsc} to detector deployment. The study tests whether a specification-based score can direct a limited query budget and whether the extra structure in NSC changes the selection relative to simpler proxies. A proxy may rank accuracy well while spending its first queries on detectors that exceed the deployment limits. I therefore evaluate both feasible accuracy and success in finding any feasible candidate. Two device sweeps test the stability of feasibility; a separate image panel tests whether the selected configuration retains its accuracy ranking.
 
-\newpage
 \section*{2 \quad Search rule and measurement protocol}
 \textbf{Specification-based scoring.} For each convolution, the architecture supplies a matrix shape. I estimate its expected log-determinant capacity \(\sum_i\log(1+\sigma_i^2)\) under a zero-mean initialization with standard deviation 0.02 using a numerical Marchenko--Pastur approximation. The sum over convolution matrices gives \(C(m)\). Its use as a proxy assumes that higher capacity can improve accuracy. Scaling for resolution gives \(Q(x)=C(m)r/640\). Thread count acts through cost alone.
 
@@ -38,7 +37,6 @@ Maxima use the specifications of the 18 candidates. The soft penalty separates o
 
 \textbf{Measurement.} Detection accuracy is COCO bounding-box mAP at IoU 0.5 \cite{coco}. The first 100 val2017 images in ascending ID order form the development panel (714 annotations); the next 100 form the independent panel (746). Laptop evaluation uses letterboxing, confidence threshold 0.001 and per-class NMS at IoU 0.65. Each model--resolution accuracy value is shared across thread settings. On the Pi 4B with 2 GB RAM, each configuration runs in a fresh process at batch size one. Two of 40 images warm up the session. Each remaining image is timed twice. The 76 timings measure ONNX inference on resized square tensors, excluding image loading, preprocessing and postprocessing. Memory is the process high-water mark.
 
-\newpage
 \section*{3 \quad What four queries buy}
 Eleven deployments satisfy the 500 ms median ceiling. Adding a 140 MB memory ceiling leaves eight. I chose the latter ceiling after inspecting development measurements to study a binding memory constraint. Each segment in Figure 1 connects thread settings with the same accuracy. The 416-pixel YOLOv5s segment crosses the deadline.
 \begin{center}
@@ -65,7 +63,6 @@ Under latency alone, NSC first queries YOLOv5s at 640 pixels and four threads. I
 
 The resource ablation still has no feasible observation at budget four. Removing the accuracy term yields a feasible but less accurate detector in both cases. Both terms thus affect this search trajectory. On development images, the raw NSC, MAC and parameter proxies have Spearman correlations of 1.000, .943 and .878 with accuracy. Even perfect ranking of these six accuracy levels does not imply the earliest feasible selection.
 
-\newpage
 \section*{4 \quad Independent accuracy and repeatability}
 The four-query development choices were frozen before looking up their accuracy on the second image panel. For each scenario I compared the selected model against the best held-out accuracy across all configurations satisfying the repeated hardware measurements.
 \begin{center}
@@ -89,7 +86,6 @@ Table 2. Both choices retain the best feasible accuracy on the independent panel
 
 \textbf{Limits and conclusion.} The independent panel also reverses one pair: YOLOv5n at 640 rises from .5193 to .5448, while YOLOv5s at 320 falls from .5977 to .5419. The former exceeds 140 MB in both hardware sweeps, explaining why this reversal leaves the joint optimum intact. The pool contains six distinct detector--resolution accuracy values, two related architectures and one Pi. Two fixed image panels provide limited evidence about other domains. The architecture score treats layers independently, and the memory prior underestimates the footprint of the first three joint-constraint queries. A high-ranked candidate can therefore consume scarce evaluations before any feasible option is found. In this experiment four queries recovered both measured optima, while the benefit over simpler proxies depended on the resource ceiling. Further evaluation on additional architectures and devices with application-defined limits would test how broadly these selections transfer.
 
-\newpage
 \begin{thebibliography}{9}
 \bibitem{yolo} Ultralytics. \emph{YOLOv5}, release v7.0, 2022. \url{https://github.com/ultralytics/yolov5/releases/tag/v7.0}
 \bibitem{course} CS5491 Artificial Intelligence. \emph{Neural Spectral Capacity as a Heuristic for Architecture Design}. Course project topic sheet, 2026/27A.
