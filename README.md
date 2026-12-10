@@ -6,16 +6,50 @@ CS5491 Artificial Intelligence. Given four hardware queries, which YOLOv5 config
 
 ## Reproduce the report on a laptop
 
-Run from the repository root with Python 3.11 (tested with 3.11.7). Activate a clean environment before installing packages. On Linux/macOS use `source .venv/bin/activate`; on Windows PowerShell use `.\.venv\Scripts\Activate.ps1`.
+Everything in the report is regenerated from archived measurements: no GPU, no detector and no Raspberry Pi are needed. The only requirements are Python 3.11 (tested with 3.11.7) and, for the PDF, XeLaTeX with Times New Roman installed.
+
+### One command
 
 ```sh
 python -m venv .venv
-# Activate the environment as described above.
+# Linux/macOS:        source .venv/bin/activate
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-lock.txt
-python scripts/final_experiment.py
+
+python scripts/reproduce_all.py
 ```
 
-The command runs the measured experiments, writes the tables and regenerates Figure 1 offline. Allow about 10 seconds on a typical recent laptop after installation. The following outputs are under `results/final/`.
+This runs the analysis, checks that every value the report quotes still reproduces, and rebuilds `report/final_report.pdf`. It takes roughly 15 seconds after installation. Useful flags: `--skip-pdf` when XeLaTeX is unavailable, `--self-check` to also run the numerical and evaluator test suite.
+
+If a quoted value drifts, the script prints `FAIL` for that value and exits non-zero rather than quietly producing a PDF that disagrees with the prose.
+
+### Where each result comes from
+
+| Result in the report | Produced by | Artefact |
+|---|---|---|
+| Figure 1, accuracy versus latency on the Pi | `final_experiment.py` | `results/final/deployment.pdf` |
+| Table 1, random and greedy rows | `run_multiseed.py` | `results/final/{latency,joint}/multiseed.csv` |
+| Table 1, NSC / MACs / parameter rows | `compare_proxies.py` | `results/final/{latency,joint}/proxies.csv` |
+| Table 1, the two ablations | `run_multiseed.py --heuristic-ablations` | `results/final/{latency,joint}/multiseed.csv` |
+| Table 2, selections and held-out accuracy | `final_experiment.py` | `results/final/summary.json` |
+| §3, Spearman 1.000 / .943 / .878 | `compare_proxies.py` | `results/final/{latency,joint}/proxy_rank_correlation.csv` |
+| §4, latency change 3.66 % / 24.34 %, memory 1.4 MB | computed in `final_experiment.py` | `benchmarks/pi_repeat.csv` vs `pi4b_2gb_reference.csv` |
+| §4, held-out mAP@0.5 0.6065 / 0.5419 | `run_holdout.py` | `benchmarks/holdout_accuracy.json` |
+| §4, 889.37 s physical sweep | measured once on the device | `benchmarks/pi_repeat.log` |
+| §4, replay cost ≈ 0.1 ms | timed in `final_experiment.py` | `results/final/summary.json` |
+
+### Manual steps
+
+To watch each stage instead:
+
+```sh
+python scripts/final_experiment.py      # tables, Figure 1 and summary.json
+cd report
+xelatex -halt-on-error final_report.tex
+xelatex -halt-on-error final_report.tex
+```
+
+`final_experiment.py` writes the following under `results/final/`:
 
 | Output | Expected result |
 |---|---|
@@ -24,19 +58,9 @@ The command runs the measured experiments, writes the tables and regenerates Fig
 | `summary.json` | Table 2 selections (s/416/4 and s/320/4), 11 and 8 feasible, zero feasibility changes, held-out mAP@0.5 of 0.6065 and 0.5419, zero held-out regret |
 | Replay timing in the summary | Median of 100 four-query searches after one warm-up with scorer and table in memory. Approximately 0.1 ms in the report environment; machine-dependent |
 
+Expected PDF: four A4 pages in total, including references. Compilation takes a few seconds, and the prebuilt PDF is committed.
+
 Random/greedy accuracy and regret are conditional on finding a feasible configuration. Always read them alongside the success rate. Blank accuracy cells indicate zero successes. The exhaustive oracle uses all 18 outcomes. Hardware costs are charged as distinct configuration queries in search; the archived 889.37 s wall time is for one complete physical sweep.
-
-### Build the PDF
-
-Run the experiment above to generate the plot, then use XeLaTeX with Times New Roman installed.
-
-```sh
-cd report
-xelatex -halt-on-error final_report.tex
-xelatex -halt-on-error final_report.tex
-```
-
-Expected: four A4 pages in total, including references. Compilation takes a few seconds. The prebuilt PDF is included.
 
 ## Data and implementation
 
