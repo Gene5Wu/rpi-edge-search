@@ -30,8 +30,8 @@ from typing import Dict, List
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-ANNOTATIONS_ZIP = "http://images.cocodataset.org/annotations/annotations_trainval2017.zip"
-IMAGE_URL = "http://images.cocodataset.org/val2017/{file_name}"
+ANNOTATIONS_ZIP = "https://s3.amazonaws.com/images.cocodataset.org/annotations/annotations_trainval2017.zip"
+IMAGE_URL = "https://s3.amazonaws.com/images.cocodataset.org/val2017/{file_name}"
 
 
 def download(url: str, target: Path, label: str, retries: int = 8) -> None:

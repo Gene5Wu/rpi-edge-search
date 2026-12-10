@@ -1,345 +1,77 @@
-# Resource-Aware Heuristic Search for Edge Vision Deployment Configuration Selection
+# Resource-aware search for edge vision configurations
 
-CS5491 Artificial Intelligence — Course Project
+CS5491 Artificial Intelligence. Given four hardware queries, which YOLOv5 configuration should a Raspberry Pi 4B deploy under a 500 ms median inference limit, with or without a 140 MB peak-process-memory limit? The report studies 18 measured FP32 configurations. The detector weights are pretrained. Only development measurements are available to the simulated evaluator during search. A disjoint COCO image panel and a second hardware sweep assess the final choices.
 
-**Research question.** Given a limited number of configuration evaluations, can an
-analytic resource-aware score select better edge-vision deployment
-configurations than random or purely data-driven local search?
+[Final report (PDF)](report/final_report.pdf) · [Report source](report/final_report.tex)
 
----
+## Reproduce the report on a laptop
 
-## Overview
+Run from the repository root with Python 3.11 (tested with 3.11.7). Activate a clean environment before installing packages. On Linux/macOS use `source .venv/bin/activate`; on Windows PowerShell use `.\.venv\Scripts\Activate.ps1`.
 
-Deploying a vision model on an edge device is a trade-off between detection
-accuracy, inference latency and memory. The trade-off point is set by the
-**deployment configuration**: detector variant, input resolution, numerical
-precision and CPU thread count.
-
-This project treats configuration selection as a **resource-constrained search
-problem**. Each configuration is an expensive black-box query; only a fixed
-number can be afforded; the goal is a feasible configuration with high accuracy.
-
-### Two-layer design
-
-| Layer | What it does | Requirement |
-|---|---|---|
-| **Core — laptop** | Analytic score, search algorithms, metrics and figures run against an **archived benchmark table**. | Python + 4 packages. No GPU, no Pi, no model download. |
-| **Hardware validation — Raspberry Pi 4B / 2 GB** | Regenerates the benchmark table with real measurements. | A Raspberry Pi (optional). |
-
-A reviewer reproduces **every table and figure** on a fresh machine; the Pi only
-regenerates the measurements.
-
-### Methodological reference
-
-The protocol follows the course topic *Neural Spectral Capacity*: a cheap,
-specification-only score ranks candidates, and is then evaluated against measured
-outcomes.
-
-| Topic C | This project |
-|---|---|
-| Analytic capacity score from the architecture spec | Analytic score from the configuration spec (capacity + resource cost) |
-| Spearman ρ / Kendall τb vs. trained perplexity | Spearman ρ / Kendall τb vs. measured accuracy |
-| Fixed-budget selection under a parameter cap; regret | Fixed-budget selection under latency/memory caps; regret vs. exhaustive oracle |
-| Ablation removing the new mechanism | Two ablations: no capacity term, no resource term |
-
----
-
-## Repository structure
-
-```text
-rpi-edge-search/
-├── README.md                     # this file
-├── PROGRESS.md                   # decision log and step-by-step build record
-├── requirements.txt              # core deps (laptop reproduction)
-├── requirements-lock.txt         # exact tested versions
-├── requirements-benchmark.txt    # optional deps (regenerate measurements)
-├── configs/
-│   └── search_space.yaml         # single source of truth for the pool
-├── benchmarks/
-│   ├── README.md                 # table schema and rules
-│   ├── synthetic_demo.csv        # placeholder, pipeline testing only
-│   ├── laptop_fp32.csv           # MEASURED: 18 configs, COCO mAP + latency
-│   └── pi4b_2gb_reference.csv    # MEASURED on Raspberry Pi 4B (18 configs)
-├── models/
-│   ├── README.md
-│   └── download_models.py        # optional ONNX export
-├── report/
-│   ├── final_report.tex
-│   └── final_report.pdf
-├── results/                      # generated tables and figures
-├── scripts/
-│   ├── reproduce.py              # one command: everything
-│   ├── check_capacity.py
-│   ├── check_score.py
-│   ├── check_model_spec.py       # spec vs published params / GFLOPs
-│   ├── try_evaluator.py
-│   ├── run_search.py
-│   ├── run_multiseed.py          # mean/std/feasible-success over 30 seeds
-│   ├── compare_proxies.py        # NSC vs MACs vs params as accuracy proxy
-│   ├── validate_resource_model.py # predicted vs measured latency/memory
-│   ├── make_figures.py
-│   ├── make_synthetic_benchmark.py
-│   ├── prepare_coco_subset.py     # fixed COCO val subset
-│   ├── evaluate_accuracy.py       # mAP via pycocotools
-│   └── benchmark_pi.py           # optional hardware step
-└── src/
-    ├── search_space.py           # pool enumeration
-    ├── model_spec.py             # analytic YOLOv5n/s/m architecture spec
-    ├── nsc.py                    # Marchenko–Pastur capacity score
-    ├── resource_model.py         # latency / memory prediction
-    ├── score.py                  # combined analytic score + ablation
-    ├── benchmark_table.py        # table loading and validation
-    ├── evaluator.py              # budgeted black-box evaluator
-    ├── search.py                 # random / greedy / heuristic / exhaustive
-    └── metrics.py                # spearman, kendall, regret, pareto
-```
-
----
-
-## Environment setup
-
-**Requires Python 3.11+** (tested on 3.11.7; the pinned NumPy needs 3.11).
-
-Use a virtual environment. It is not strictly necessary — if your global Python
-already has the four packages the scripts will run — but it is what makes the
-results reproducible: it proves the code does not silently depend on a package
-that `requirements.txt` forgets to declare.
-
-### 1. Create and activate
-
-```bash
-git clone https://github.com/Gene5Wu/rpi-edge-search.git
-cd rpi-edge-search
-
+```sh
 python -m venv .venv
-
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-# Windows Git Bash
-source .venv/Scripts/activate
-# Linux / macOS
-source .venv/bin/activate
+# Activate the environment as described above.
+python -m pip install -r requirements-lock.txt
+python scripts/final_experiment.py
 ```
 
-If PowerShell refuses to run the activation script, either use
-`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` for the current
-shell only, or skip activation entirely and call the interpreter directly:
-`.\.venv\Scripts\python.exe scripts\reproduce.py`.
+The command runs the measured experiments, writes the tables and regenerates Figure 1 offline. Allow about 10 seconds on a typical recent laptop after installation. The following outputs are under `results/final/`.
 
-### 2. Install dependencies
-
-```bash
-pip install -r requirements.txt        # loose lower bounds, quick start
-# or exact tested versions:
-pip install -r requirements-lock.txt
-```
-
-### 3. Verify
-
-```bash
-python -c "import numpy, pandas, yaml, matplotlib; print('ok')"
-python scripts/reproduce.py
-```
-
-The second command runs the whole pipeline and ends with `overall: PASS`.
-
-`requirements-benchmark.txt` (ONNX Runtime, OpenCV, pycocotools) is **separate on
-purpose** and only needed to regenerate measurements on hardware. Put it in a
-second environment so the core one stays minimal:
-
-```bash
-python -m venv .venv-bench
-# activate it, then:
-pip install -r requirements.txt -r requirements-benchmark.txt
-```
-
-Both `.venv/` and `.venv-bench/` are git-ignored.
-
----
-
-## Reproducing everything
-
-With the environment from the previous section active, a single command runs the
-whole pipeline:
-
-```bash
-python scripts/reproduce.py
-```
-
-This runs, in order:
-
-| Step | What it checks |
+| Output | Expected result |
 |---|---|
-| 1 | configuration-space self-test (54 unique configurations) |
-| 2 | Marchenko–Pastur capacity against a Monte-Carlo estimate |
-| 3 | score and resource-model monotonicity |
-| 4 | architecture spec vs published params / GFLOPs |
-| 5 | evaluator contract (budget, no peeking) |
-| 6 | four-algorithm search comparison |
-| 7 | rank correlation, Pareto front, regret curve |
-| 8 | multi-seed comparison (30 seeds) |
+| `deployment.pdf` | Figure 1, accuracy versus median latency for 18 deployments |
+| `latency/` and `joint/` | Table 1 inputs in `proxies.csv` and `multiseed.csv`, plus rank correlations. Budgets 1, 2, 3, 4, 8, 12; seeds 0–29 |
+| `summary.json` | Table 2 selections (s/416/4 and s/320/4), 11 and 8 feasible, zero feasibility changes, held-out mAP@0.5 of 0.6065 and 0.5419, zero held-out regret |
+| Replay timing in the summary | Median of 100 four-query searches after one warm-up with scorer and table in memory. Approximately 0.1 ms in the report environment; machine-dependent |
 
-It writes `results/reproduce_summary.txt` with the status and timing of every
-step. Use `--quick` for a faster capacity check, and
-`--table benchmarks/pi4b_2gb_reference.csv` to run against real measurements.
+Random/greedy accuracy and regret are conditional on finding a feasible configuration. Always read them alongside the success rate. Blank accuracy cells indicate zero successes. The exhaustive oracle uses all 18 outcomes. Hardware costs are charged as distinct configuration queries in search; the archived 889.37 s wall time is for one complete physical sweep.
 
----
+### Build the PDF
 
-## Running the steps individually
+Run the experiment above to generate the plot, then use XeLaTeX with Times New Roman installed.
 
-```bash
-python src/search_space.py --stats               # list the pool
-python scripts/check_capacity.py                 # capacity + Monte-Carlo check
-python scripts/check_score.py                    # score shape checks
-python scripts/check_model_spec.py               # spec vs published params / GFLOPs
-python scripts/try_evaluator.py                  # evaluator contract
-python scripts/run_search.py --budgets 4 8 12    # algorithm comparison
-python scripts/make_figures.py                   # tables and figures -> results/
-python scripts/run_multiseed.py --seeds 30    # multi-seed distribution
+```sh
+cd report
+xelatex -halt-on-error final_report.tex
+xelatex -halt-on-error final_report.tex
 ```
 
-Add constraints to any of them, e.g.
+Expected: four A4 body pages plus one references page. Compilation takes a few seconds. The prebuilt PDF is included.
 
-```bash
-python scripts/run_search.py --budgets 8 --max-latency 400 --max-memory 120
+## Data and implementation
+
+- `benchmarks/pi4b_2gb_reference.csv` and `pi_repeat.csv` hold median/p95 latency, peak process memory and development accuracy for both hardware sweeps. `pi_repeat.log` records the repeated sweep's elapsed time. In these CSVs, `num_images=40` counts images provided to the timing script. Development accuracy used 100 images.
+- `benchmarks/development_manifest.json` and `holdout_manifest.json` give image IDs and annotation counts. `holdout_accuracy.json` stores the six held-out COCO evaluations. Thread counts reuse the corresponding model/resolution accuracy.
+- `configs/search_space.yaml` defines the wider design grid. `src/search_space.py` enumerates candidates and the drivers restrict comparisons to archived FP32 rows. `model_spec.py`, `nsc.py`, `resource_model.py` and `score.py` define the analytic score. `evaluator.py` caches observations and enforces the budget; `search.py` defines the policies.
+- `scripts/run_multiseed.py` implements the random/greedy comparisons and ablations. `compare_proxies.py` replaces the accuracy proxy while preserving the search policy. `final_experiment.py` runs both, joins the independent measurements by configuration, and plots the physical measurements.
+- For numerical and evaluator self-checks run `python scripts/reproduce.py --table benchmarks/pi4b_2gb_reference.csv --precisions fp32 --max-latency 500` (roughly 10–60 seconds). The unqualified legacy reproduce command uses synthetic data for pipeline development.
+
+## Optional: regenerate the underlying measurements
+
+The archives above are sufficient to reproduce the report. To collect new measurements, use a separate Python 3.11 environment with `pip install -r requirements-benchmark.txt` and `pip install PyYAML`. Obtain the [classic YOLOv5 v7.0](https://github.com/ultralytics/yolov5/releases/tag/v7.0) n and s FP32 dynamic-resolution ONNX exports. For example, in a separate export environment with PyTorch, check out the upstream v7.0 source and run from that checkout:
+
+```sh
+pip install -r requirements.txt
+pip install onnx
+python export.py --weights yolov5n.pt yolov5s.pt --include onnx --dynamic --opset 12 --device cpu
 ```
 
----
+Place the two exports in this project's `models/` as `yolov5n_fp32.onnx` and `yolov5s_fp32.onnx`. Export and download times vary with the environment. The project's archived measurements used classic v7 weights. Quantized models and v5u checkpoints change the experiment.
 
-## Configuration space
+From this project's root in the benchmark environment:
 
-Defined in `configs/search_space.yaml`; nothing is hard-coded in Python.
-
-| Factor | Values |
-|---|---|
-| Model | `yolov5n`, `yolov5s`, `yolov5m` |
-| Input resolution | 320, 416, 640 |
-| Numerical precision | `fp32`, `int8` |
-| CPU threads | 1, 2, 4 |
-| Backend | ONNX Runtime (CPU) |
-
-**54** configurations (27 when restricted to FP32). Each has a stable id such as
-`yolov5n_r320_fp32_t4`, the join key between the space, the benchmark table and
-the results.
-
-Three model variants are included on purpose: the capacity score is an
-*architecture* quantity, so a single architecture would make it constant and
-unable to rank anything.
-
----
-
-## Outputs
-
-`scripts/make_figures.py` writes to `results/`:
-
-| File | Content |
-|---|---|
-| `rank_correlation.csv` | Spearman ρ / Kendall τb of each predictor vs accuracy, latency, memory — both over the full pool and **restricted to feasible configurations** |
-| `pareto_accuracy_latency.csv` | Non-dominated configurations |
-| `search_regret.csv` | Regret vs budget for every algorithm |
-| `fig_pareto.png` | Accuracy vs latency with the Pareto front |
-| `fig_score_vs_accuracy.png` | Analytic score vs measured accuracy |
-| `fig_regret.png` | Regret curves |
-| `reproduce_summary.txt` | Status and timing of every pipeline step |
-
-`results/` is regenerated and not committed.
-
----
-
-## Raspberry Pi (optional)
-
-Only needed to regenerate the measurements; the core results never touch a model.
-
-```bash
-# 1. export ONNX (heavy, optional dependencies)
-pip install ultralytics
-python models/download_models.py --variants yolov5n yolov5s yolov5m
-
-# 2. measure on the Pi
-pip install -r requirements-benchmark.txt
-python scripts/benchmark_pi.py --dry-run          # check the plan
-python scripts/benchmark_pi.py \
-    --images-dir data/coco_subset/val \
-    --accuracy-json data/accuracy_map50.json \
-    --out benchmarks/pi4b_2gb_reference.csv
-
-# 3. re-run the analysis on the real table
-python scripts/reproduce.py --table benchmarks/pi4b_2gb_reference.csv
+```sh
+python scripts/prepare_coco_subset.py --num-images 100
+python scripts/evaluate_accuracy.py --data data/coco_subset --models yolov5n yolov5s --resolutions 320 416 640 --precision fp32 --conf 0.001 --iou 0.65 --out results/accuracy
+python scripts/run_holdout.py
 ```
 
-`benchmark_pi.py` measures latency and peak memory. Detection accuracy needs the
-full COCO evaluation pipeline, so it is supplied through `--accuracy-json`
-mapping `"<model>|<resolution>|<precision>"` to mAP@0.5.
+The data preparation step downloads COCO annotations and the first 100 images sorted by ID. Confirm 100 development images and 714 annotations. The holdout driver uses positions 101–200, checks disjointness, downloads missing images and evaluates the six configurations. Expect 100 images, 746 annotations and six results in `data/holdout/accuracy_detail.json`. Model evaluation takes on the order of a minute per panel on the original laptop, plus downloads. The raw accuracy and hardware measurements may vary with software and hardware. No training step is used.
 
-Two details are deliberate:
+On a 64-bit Raspberry Pi 4B (2 GB), install the measurement dependencies (`onnxruntime`, `opencv-python`, `numpy<2`, `PyYAML` in a compatible Python environment). Copy the two models, development images and `results/accuracy/accuracy_map50.json` from the laptop. From the repository root run:
 
-- **One subprocess per configuration.** `ru_maxrss` is a process-lifetime peak, so
-  measuring several configurations in one process would let a large model inflate
-  every reading after it. Each configuration gets a fresh process.
-- **The `source` column is detected, not assumed.** A laptop run is tagged
-  `laptop`; only a real Pi run is tagged `raspberry_pi_4b`. Override with
-  `--source` if the detection is wrong on your board.
-
-The weights are the **classic YOLOv5 v7.0** checkpoints (`yolov5n.pt`,
-`yolov5s.pt`, `yolov5m.pt`), which is the topology `src/model_spec.py` scores.
-The newer `yolov5nu/su/mu.pt` files are the anchor-free YOLOv5u family and are
-**not** interchangeable here: scoring one model and benchmarking another would
-invalidate the capacity term. `scripts/check_model_spec.py` fails if an
-exported ONNX graph disagrees with the analytic parameter count.
-
-An FP32-only table is a valid benchmark:
-
-```bash
-python scripts/benchmark_pi.py --precisions fp32 --source laptop \
-    --images-dir data/coco_subset/val --accuracy-json data/accuracy_map50.json \
-    --out benchmarks/laptop_fp32.csv
-python scripts/reproduce.py --table benchmarks/laptop_fp32.csv --precisions fp32
+```sh
+time -p python scripts/benchmark_pi.py --models-dir models --images-dir data/coco_subset/images --accuracy-json results/accuracy/accuracy_map50.json --models yolov5n yolov5s --precisions fp32 --num-images 40 --warmup 2 --repeats 2 --out results/pi_new.csv
 ```
 
----
-
-## Reports
-
-| File | Purpose |
-|---|---|
-| `report/milestone_report.pdf` | Three-page milestone report (Times New Roman 12 pt, 2.5 cm margins, single spacing) |
-| `report/final_report.pdf` | Four-page final report draft |
-
-Both are built from the matching `.tex` with `xelatex`.
-
-**The numerical tables in both documents come from the synthetic placeholder
-table** and are labelled as such. Replace them with measured results before
-submission.
-
----
-
-## Status
-
-| Component | State |
-|---|---|
-| Configuration space + generator | done |
-| Analytic capacity score (NSC / Marchenko–Pastur) | done |
-| Resource cost model + combined score + ablation | done |
-| Benchmark table contract + black-box evaluator | done |
-| Search algorithms (random / greedy / heuristic / exhaustive) | done |
-| Metrics and figures (regret, rank correlation, Pareto) | done |
-| One-command reproduction (8 steps) | done |
-| Multi-seed comparison (30 seeds) | done |
-| Hardware benchmark script (per-config subprocess, detected source) | done (runs when hardware is attached) |
-| Milestone report | done (needs measured numbers) |
-| Final report | draft (needs the hardware table) |
-
-See [`PROGRESS.md`](PROGRESS.md) for the decision log and the detailed record of
-how each piece was built and verified.
-
----
-
-## Reproducibility contract
-
-- **No hard-coded parameters.** Every searchable factor lives in `configs/`.
-- **Deterministic.** Fixed seeds and a deterministic enumeration order.
-- **Archived measurements are committed** (once measured), so the search does not
-  need the detector.
-- **Hardware is optional.** Pi measurements come from a separate script.
-- **Synthetic data is labelled.** Any row with `source=synthetic` is a pipeline
-  test, never a result.
+This writes 18 rows. Each configuration gets its own process and 76 timed session calls. Repeat the command with a distinct output path for a second sweep. The measured repeat took 14 min 49 s. Preprocessing and postprocessing are outside the timer; peak memory is the per-process high-water mark.

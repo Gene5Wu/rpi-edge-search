@@ -1,0 +1,56 @@
+{
+  "yolov5n|320|fp32": {
+    "map50": 0.4092,
+    "map50_95": 0.2612,
+    "num_images": 100,
+    "num_detections": 18168,
+    "conf_threshold": 0.001,
+    "nms_iou": 0.65,
+    "seconds": 4.0
+  },
+  "yolov5n|416|fp32": {
+    "map50": 0.4804,
+    "map50_95": 0.3043,
+    "num_images": 100,
+    "num_detections": 18310,
+    "conf_threshold": 0.001,
+    "nms_iou": 0.65,
+    "seconds": 5.4
+  },
+  "yolov5n|640|fp32": {
+    "map50": 0.5448,
+    "map50_95": 0.3577,
+    "num_images": 100,
+    "num_detections": 18893,
+    "conf_threshold": 0.001,
+    "nms_iou": 0.65,
+    "seconds": 8.2
+  },
+  "yolov5s|320|fp32": {
+    "map50": 0.5419,
+    "map50_95": 0.3691,
+    "num_images": 100,
+    "num_detections": 14820,
+    "conf_threshold": 0.001,
+    "nms_iou": 0.65,
+    "seconds": 4.3
+  },
+  "yolov5s|416|fp32": {
+    "map50": 0.6065,
+    "map50_95": 0.4182,
+    "num_images": 100,
+    "num_detections": 14889,
+    "conf_threshold": 0.001,
+    "nms_iou": 0.65,
+    "seconds": 5.4
+  },
+  "yolov5s|640|fp32": {
+    "map50": 0.6504,
+    "map50_95": 0.4557,
+    "num_images": 100,
+    "num_detections": 15233,
+    "conf_threshold": 0.001,
+    "nms_iou": 0.65,
+    "seconds": 9.8
+  }
+}

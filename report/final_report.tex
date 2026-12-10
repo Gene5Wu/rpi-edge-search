@@ -1,303 +1,99 @@
-\documentclass[11pt,a4paper]{article}
-\usepackage[margin=2.1cm]{geometry}
-\usepackage{amsmath,amssymb}
-\usepackage{booktabs}
-\usepackage{enumitem}
-\usepackage{hyperref}
-\usepackage{xcolor}
-\usepackage{tcolorbox}
-\usepackage{fancyhdr}
-
-\pagestyle{fancy}
-\fancyhead[L]{\small CS5491 AI --- Course Project}
-\fancyhead[R]{\small Resource-Aware Configuration Search}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.22em}
-\setlist[itemize]{itemsep=0pt,topsep=1pt}
-
-\title{\vspace{-2.2cm}\textbf{Resource-Aware Heuristic Search for\\Edge Vision Deployment Configuration Selection}\\[4pt]
-\large Final Report (draft)}
-\author{WU JUNYU \quad 72655994 \quad 72655994@cityu-dg.edu.cn}
-\date{CS5491 Artificial Intelligence}
-
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fontspec,amsmath,booktabs,graphicx,setspace}
+\usepackage[hidelinks]{hyperref}
+\setmainfont{Times New Roman}\singlespacing
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.45em}
+\raggedbottom
 \begin{document}
-\maketitle
-\vspace{-1.2em}
-
-\begin{tcolorbox}[colback=orange!6,colframe=orange!55!black,title=\textbf{Status of the numbers in this draft}]
-Every numerical table below was produced by the \textbf{pipeline verification run}
-on \texttt{benchmarks/synthetic\_demo.csv}, whose rows carry
-\texttt{source=synthetic}. They demonstrate that the code produces the required
-artefacts; they are \emph{not} measurements and must be replaced by the
-Raspberry Pi table before submission. The commands and the section structure are
-final.
-\end{tcolorbox}
-
-\section{Introduction}
-
-Deploying a vision model on an edge device is a three-way trade-off between
-detection accuracy, inference latency and memory. Which point of that trade-off
-you obtain is determined by the \emph{deployment configuration}: the detector
-variant, the input resolution, the numerical precision and the number of CPU
-threads. Exhaustively benchmarking every candidate is acceptable for a small
-space, but the cost grows quickly, and on a device like a Raspberry Pi each
-measurement is slow.
-
-We therefore treat configuration selection as a \textbf{resource-constrained
-search problem}. Each configuration is an expensive black-box query returning an
-accuracy, a latency and a memory value; only a fixed number of queries is
-affordable; the goal is a feasible configuration of high accuracy.
-
-Our research question is:
-
-\begin{quote}\itshape
-Given a limited number of configuration evaluations, does an analytic,
-resource-aware score select better deployment configurations than random or
-purely data-driven local search?
-\end{quote}
-
-Following the experimental protocol of the course topic \emph{Neural Spectral
-Capacity}~\cite{nsc}, the score is \emph{analytic}: it is computed from the
-configuration specification alone, without running the detector. The topic's
-protocol --- cheap score, rank correlation, fixed-budget selection, ablation ---
-transfers directly; only the objects being scored change, from Transformer
-architectures to deployment configurations.
-
-\section{Method}
-
-\subsection{Configuration space}
-
-A configuration is a point in
-$\{\text{YOLOv5n},\text{YOLOv5s},\text{YOLOv5m}\} \times \{320,416,640\}
-\times \{\text{FP32},\text{INT8}\} \times \{1,2,4\}$, giving 54 candidates
-(27 when restricted to FP32). The space is defined in
-\texttt{configs/search\_space.yaml} and enumerated deterministically, so the
-search cannot drift away from the specification.
-
-Including three model variants is deliberate. The capacity score is an
-\emph{architecture} quantity: if every candidate shared one architecture, the
-score would be constant and could not rank anything.
-
-\subsection{Analytic score}
-
-For a weight matrix $W$ with singular values $\sigma_i$, the reference capacity
-is $\psi(W)=\ln\det(I+W^\top W)=\sum_i \ln(1+\sigma_i^2)$. For i.i.d.\
-$\mathcal{N}(0,s^2)$ entries, the Marchenko--Pastur law gives its expectation
-from the shape $(m,n)$ and the initialisation scale $s$ alone:
-\begin{equation}
-\mathbb{E}[\psi_{\mathrm{MP}}(m,n,s)]
-= \min(m,n)\int \ln\!\big(1+s^2\max(m,n)\lambda\big)\,d\mu_{\gamma}(\lambda),
-\qquad \gamma=\tfrac{\min}{\max}.
-\end{equation}
-The integral is evaluated numerically with the substitution
-$\lambda = a + (b-a)t^2$, which removes the inverse-square-root singularity of
-the MP density at the lower edge --- a plain uniform grid underestimates the
-integral by up to two orders of magnitude for near-square matrices.
-
-The architecture capacity $C(\text{model})$ sums $\psi_{\mathrm{MP}}$ over every
-convolution matrix of the variant. The composite score adds two deployment
-factors and the resource penalties:
-\begin{equation}
-\hat A(x)=C(\text{model})\left(\frac{R}{640}\right)^{\alpha} q(\text{precision}),
-\qquad
-S(x)=\frac{\hat A(x)}{\max \hat A}
--\lambda P_{\text{lat}}(x)-\mu P_{\text{mem}}(x),
-\end{equation}
-with $\alpha=1$, $q(\text{FP32})=1$, $q(\text{INT8})=0.97$, and $P_\bullet=0$
-inside a constraint, growing linearly outside it.
-
-The resource side is predicted analytically,
-$\text{MACs}=\sum H_{\text{out}}W_{\text{out}}C_{\text{out}}C_{\text{in}}k^2$,
-$\text{latency}=\text{MACs}/(\kappa\cdot\text{threads})+\text{overhead}$,
-$\text{memory}=\text{weights}+\text{peak activation}+\text{runtime baseline}$.
-The three constants are priors and are refitted from measurements by
-\texttt{ResourceModel.fit}.
-
-\subsection{Validating the architecture specification}
-
-The analytic spec is checked against the published YOLOv5 figures
-(\texttt{scripts/check\_model\_spec.py}):
 \begin{center}
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-Variant & params & ref. & ratio & GFLOPs & ref. & ratio \\
-\midrule
-YOLOv5n & 1.58\,M & 1.90\,M & 0.830 & 4.23 & 4.5  & 0.940 \\
-YOLOv5s & 6.05\,M & 7.20\,M & 0.841 & 15.49 & 16.5 & 0.939 \\
-YOLOv5m & 17.06\,M & 21.20\,M & 0.805 & 45.57 & 49.0 & 0.930 \\
-\bottomrule
-\end{tabular}
+{\bfseries Resource-Aware Heuristic Search for Edge Vision Deployment Configuration Selection}\\
+Junyu Wu \quad CS5491 Artificial Intelligence
 \end{center}
-Compute matches to within 7\% with a nearly identical ratio across variants,
-which is the quantity that drives the latency model. Parameters are under-counted
-by about 19\% uniformly, because the detection head is modelled as a single
-$1\times1$ convolution per level. That deficit is immaterial downstream: the
-capacity score is scale-invariant, and the weights are a small part of the memory
-estimate, which the runtime baseline dominates.
+\section*{1 \quad A deployment decision under a query budget}
+A detector can meet its accuracy target on a laptop and still miss an inference deadline on an edge device. Increasing input resolution preserves fine detail but increases computation and activation memory. Increasing the CPU thread count can recover some latency without changing the detector. On the Raspberry Pi in this study, YOLOv5s at 416 pixels takes 1,019 ms with one thread and 467 ms with four. Under a 500 ms median-latency ceiling, a change in thread count alone determines whether the configuration is deployable.
 
-\subsection{Search algorithms}
+This project asks how many hardware evaluations a cheap heuristic needs to find an accurate, feasible configuration. A candidate \(x=(m,r,t)\) specifies a detector, square input size and CPU thread count. One query reveals development accuracy \(A(x)\), median latency \(L(x)\) and peak process memory \(M(x)\). Given a budget of \(B\) distinct queries, the search returns the most accurate feasible deployment it has observed. Exhaustive evaluation defines the reference
+\[
+ A^*=\max_{x:\ L(x)\le L_{\max},\, M(x)\le M_{\max}} A(x).
+\]
+The latency-only scenario omits the memory constraint. Regret is the difference between \(A^*\) and the returned accuracy. Runs with no feasible observation count as failures.
 
-The space is a graph in which two configurations are adjacent when they differ
-in exactly one factor by one step. Four methods are compared under an identical
-budget: \textbf{random} sampling; \textbf{greedy} local search that moves to the
-best \emph{measured} neighbour; \textbf{heuristic} best-first search ordered by
-$S(x)$; and \textbf{exhaustive} enumeration as the oracle.
+\textbf{Measured scope.} The grid comprises two pretrained YOLOv5 v7.0 detectors (n and s), three resolutions (320, 416 and 640), and one, two or four threads \cite{yolo}. All 18 configurations use FP32 and ONNX Runtime on CPU. This space is small enough to measure exhaustively yet contains configurations on both sides of the resource ceilings. A complete table lets different search methods face identical observations without repeated access to the physical device.
 
-The heuristic never inspects an unmeasured configuration: its ordering comes
-only from $S$, and the evaluator raises an error if an unmeasured row is
-requested.
+\textbf{Contribution.} I adapted the course's neural spectral capacity (NSC) ranking idea \cite{course,nsc} to detector deployment. The study tests whether a specification-based score can direct a limited query budget and whether the extra structure in NSC changes the selection relative to simpler proxies. A proxy may rank accuracy well while spending its first queries on detectors that exceed the deployment limits. I therefore evaluate both feasible accuracy and success in finding any feasible candidate. Two device sweeps test the stability of feasibility; a separate image panel tests whether the selected configuration retains its accuracy ranking.
 
-\section{Experimental protocol}
+\newpage
+\section*{2 \quad Search rule and measurement protocol}
+\textbf{Specification-based scoring.} For each convolution, the architecture supplies a matrix shape. I estimate its expected log-determinant capacity \(\sum_i\log(1+\sigma_i^2)\) under a zero-mean initialization with standard deviation 0.02 using a numerical Marchenko--Pastur approximation. The sum over convolution matrices gives \(C(m)\). Its use as a proxy assumes that higher capacity can improve accuracy. Scaling for resolution gives \(Q(x)=C(m)r/640\). Thread count acts through cost alone.
 
-All methods share one evaluator, one pool and one budget. The evaluator counts
-\emph{distinct} evaluations, so a repeated query is free; this makes the reported
-$n$ the quantity to compare against. Metrics are:
+Predicted latency \(\hat L\) uses convolution MACs divided by throughput per thread and thread count, plus fixed overhead. Predicted memory \(\hat M\) combines weights, peak activation storage and a runtime allowance. For each active ceiling \(c\), set \(P(z,c)=\min(1,\max(0,z/c-1))\); the penalty for an inactive ceiling is zero. The implemented score is
+\[
+ S(x)=\frac{Q(x)}{\max Q}-P(\hat L,L_{\max})-P(\hat M,M_{\max})
+       -0.05\left(\frac{\hat L}{\max\hat L}+\frac{\hat M}{\max\hat M}\right).
+\]
+Maxima use the specifications of the 18 candidates. The soft penalty separates otherwise similar choices. Feasibility checks use observed latency and memory.
 
-\begin{itemize}
-  \item \textbf{Best feasible accuracy} and \textbf{regret} against the oracle;
-  \item \textbf{Spearman $\rho$} and \textbf{Kendall $\tau_b$} between the score
-        and the measured accuracy, with average ranks and the $\tau_b$ tie
-        correction;
-  \item the \textbf{accuracy--latency Pareto front}.
-\end{itemize}
+\textbf{Query policy.} Start at the highest-scoring candidate. After each query add unseen neighbors one step away along one axis and query the frontier member with the highest score. Measurements update the best feasible incumbent. The ordering rule stays fixed. Random search samples without replacement. Greedy starts at the middle candidate in enumeration order, evaluates neighbors and can restart. MAC and parameter-count variants replace \(Q\) within the same best-first rule. Two ablations remove either the accuracy term or all hard and soft resource terms. All methods share the measured pool, cached evaluator and query budgets. Only the offline oracle requires all outcomes.
 
-\section{Results (pipeline verification)}
+\textbf{Measurement.} Detection accuracy is COCO bounding-box mAP at IoU 0.5 \cite{coco}. The first 100 val2017 images in ascending ID order form the development panel (714 annotations); the next 100 form the independent panel (746). Laptop evaluation uses letterboxing, confidence threshold 0.001 and per-class NMS at IoU 0.65. Each model--resolution accuracy value is shared across thread settings. On the Pi 4B with 2 GB RAM, each configuration runs in a fresh process at batch size one. Two of 40 images warm up the session. Each remaining image is timed twice. The 76 timings measure ONNX inference on resized square tensors, excluding image loading, preprocessing and postprocessing. Memory is the process high-water mark.
 
-\subsection{Ranking}
-
+\newpage
+\section*{3 \quad What four queries buy}
+Eleven deployments satisfy the 500 ms median ceiling. Adding a 140 MB memory ceiling leaves eight. I chose the latter ceiling after inspecting development measurements to study a binding memory constraint. Each segment in Figure 1 connects thread settings with the same accuracy. The 416-pixel YOLOv5s segment crosses the deadline.
 \begin{center}
-\begin{tabular}{@{}lcc@{}}
+\includegraphics[width=0.94\linewidth,height=5.4cm,keepaspectratio]{../results/final/deployment.pdf}\\
+Figure 1. First Pi sweep. Labels give image size in pixels. The dashed line marks the median-latency ceiling.
+\end{center}
+\begin{center}
+\begin{tabular}{lrr}
 \toprule
-Predictor & Spearman $\rho$ & Kendall $\tau_b$ \\
+Best feasible development mAP@0.5 & 500 ms & 500 ms, 140 MB\\
 \midrule
-predicted MACs          & 0.880 & 0.692 \\
-predicted latency       & 0.765 & 0.580 \\
-score, no resource term & 0.747 & 0.572 \\
-\textbf{score, full}    & \textbf{0.746} & \textbf{0.556} \\
-predicted memory        & 0.551 & 0.397 \\
-capacity alone          & 0.512 & 0.402 \\
-score, no capacity term & $-$0.684 & $-$0.501 \\
+Random, mean (SD) & .5719 (.0564) & .5406 (.0603)\\
+Greedy, mean (SD) & .5977 (.0000) & .5977 (.0000)\\
+NSC / MACs / parameters & .6331 / .6331 / .6331 & .5977 / --- / .5977\\
+Remove accuracy proxy & .4918 & .4918\\
+Remove resource terms & --- & ---\\
+Exhaustive reference & .6331 & .5977\\
 \bottomrule
-\end{tabular}
+\end{tabular}\\
+Table 1. Four queries per search; the reference uses 18. A dash denotes no feasible observation. Means and SDs use successful runs among seeds 0--29. Random succeeded in 30/30 and 25/30 runs respectively.
 \end{center}
 
-The sign of the ablation matters more than the magnitudes. Removing the capacity
-term makes the score \emph{anti-correlated} with accuracy: what remains only
-prefers cheap configurations, which are the least accurate ones. The capacity
-term therefore carries the accuracy signal and the resource term carries the
-feasibility signal, which is precisely the claim the ablation is designed to
-test.
+Under latency alone, NSC first queries YOLOv5s at 640 pixels and four threads. Its measured 1,083 ms exceeds the ceiling. The second query reduces resolution to 416 and attains the feasible optimum. MACs reaches the same optimum at the same budget. Under both ceilings the first three NSC queries fail feasibility. Its fourth query, YOLOv5s at 320 pixels and four threads, reaches the joint optimum. Parameter count reaches this accuracy on its first query. MACs reaches it by budget eight.
 
-\subsection{Selection under a fixed budget}
+The resource ablation still has no feasible observation at budget four. Removing the accuracy term yields a feasible but less accurate detector in both cases. Both terms thus affect this search trajectory. On development images, the raw NSC, MAC and parameter proxies have Spearman correlations of 1.000, .943 and .878 with accuracy. Even perfect ranking of these six accuracy levels does not imply the earliest feasible selection.
 
+\newpage
+\section*{4 \quad Independent accuracy and repeatability}
+The four-query development choices were frozen before looking up their accuracy on the second image panel. For each scenario I compared the selected model against the best held-out accuracy across all configurations satisfying the repeated hardware measurements.
 \begin{center}
-\begin{tabular}{@{}lcccc@{}}
+\begin{tabular}{lrr}
 \toprule
-Algorithm & Budget & Evaluated & Best accuracy & Regret \\
+ & 500 ms & 500 ms, 140 MB\\
 \midrule
-random     & 4  & 4  & 0.456 & 0.094 \\
-greedy     & 4  & 4  & 0.431 & 0.120 \\
-heuristic  & 4  & 4  & 0.550 & 0.000 \\
-random     & 12 & 12 & 0.521 & 0.030 \\
-greedy     & 12 & 12 & 0.535 & 0.015 \\
-heuristic  & 12 & 12 & 0.550 & 0.000 \\
-exhaustive & all & 54 & 0.550 & 0.000 \\
+Selected YOLOv5s resolution / threads & 416 / 4 & 320 / 4\\
+Median latency, first / repeat (ms) & 467.03 / 464.58 & 261.84 / 271.51\\
+Repeat peak memory (MB) & 144.7 & 127.7\\
+Development / held-out mAP@0.5 & .6331 / .6065 & .5977 / .5419\\
+Held-out regret & .0000 & .0000\\
 \bottomrule
-\end{tabular}
+\end{tabular}\\
+Table 2. Both choices retain the best feasible accuracy on the independent panel. The two- and four-thread 320-pixel configurations tie under the joint constraint.
 \end{center}
 
-With a 400\,ms latency cap the picture changes, because feasibility starts to
-bind: at budget 8 the heuristic reaches 0.422 with four feasible configurations
-found, against three for random and two for greedy.
+\textbf{Hardware variability.} Across 18 paired configurations, the median absolute percentage change in median latency was 3.66\%. The largest change was YOLOv5n at 416 pixels with two threads, from 200.48 to 249.27 ms (+24.34\%). Peak memory changed by at most 1.4 MB. The two sweeps classified exactly the same configurations as feasible at both ceilings. For the selected 416-pixel detector, repeat p95 latency was 498.70 ms. A deployment with a tail-latency requirement would therefore have substantially less margin than the median suggests.
 
-\subsection{Ranking under a hard constraint}
+\textbf{Evaluation cost.} The repeat device sweep took 889.37 s wall time to measure latency and memory. Accuracy had already been evaluated on the laptop. A four-query table replay took about 0.1 ms per run on the laptop at either ceiling (median of 100 runs after one warm-up, scorer and table initialized). This measures simulation overhead. Physical deployment savings depend on which candidates are measured and what calibration the target device requires.
 
-Once a constraint binds, the population that matters is the feasible one. At a
-400\,ms cap (22 of 54 configurations feasible):
+\textbf{Limits and conclusion.} The independent panel also reverses one pair: YOLOv5n at 640 rises from .5193 to .5448, while YOLOv5s at 320 falls from .5977 to .5419. The former exceeds 140 MB in both hardware sweeps, explaining why this reversal leaves the joint optimum intact. The pool contains six distinct detector--resolution accuracy values, two related architectures and one Pi. Two fixed image panels provide limited evidence about other domains. The architecture score treats layers independently, and the memory prior underestimates the footprint of the first three joint-constraint queries. A high-ranked candidate can therefore consume scarce evaluations before any feasible option is found. In this experiment four queries recovered both measured optima, while the benefit over simpler proxies depended on the resource ceiling. Further evaluation on additional architectures and devices with application-defined limits would test how broadly these selections transfer.
 
-\begin{center}
-\begin{tabular}{@{}lcc@{}}
-\toprule
-Predictor & $\rho$ (all 54) & $\rho$ (feasible only) \\
-\midrule
-predicted MACs          & $0.880$ & $0.853$ \\
-predicted latency       & $0.765$ & $0.590$ \\
-score, no resource term & $0.747$ & $0.641$ \\
-\textbf{score, full}    & $-0.285$ & $\mathbf{0.656}$ \\
-score, no capacity term & $-0.731$ & $-0.373$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-On the full pool the score correlates \emph{negatively} with raw accuracy by
-design: it ranks infeasible configurations last, and accuracy does not care about
-the cap. Restricted to deployable configurations it recovers $\rho=0.66$ and
-edges out the resource-free variant ($0.641$). Clamping each violation penalty at
-one unit moved the full-pool figure from $-0.42$ to $-0.29$; the clamp is a
-documented modelling choice, not a tuned parameter.
-
-\subsection{Pareto front}
-
-Twelve configurations are non-dominated in accuracy versus latency. The front
-shows the expected staircase: small resolutions give cheap but weak models, and
-the marginal accuracy per additional millisecond falls sharply above roughly
-600\,ms.
-
-\section{Limitations and threats to validity}
-
-\begin{itemize}
-  \item \textbf{Placeholder data.} The tables above come from a synthetic table.
-        The synthetic truth is a smooth function of the same factors the score
-        uses, so the heuristic looks strong here \emph{by construction}; only
-        the hardware table can show genuine rank disagreement.
-  \item \textbf{Simplified architecture model.} The analytic spec reproduces
-        about 80--84\% of the published parameter counts and 93--94\% of the
-        published GFLOPs. The compute match validates the part that drives the
-        latency prediction; the parameter deficit is uniform, so it does not
-        reorder the variants.
-  \item \textbf{Rank correlation under a constraint.} Away from any cap the
-        score ranks the pool well, but once a hard cap binds its correlation with
-        raw accuracy over the \emph{full} pool is negative by construction, since
-        it deliberately demotes infeasible configurations. Correlation must be
-        reported on the feasible subset, alongside regret; the full-pool figure
-        is not a meaningful statistic there.
-  \item \textbf{Single measurement per configuration.} There are no seed-level
-        repeats, so training-seed uncertainty cannot be estimated; random
-        selection variability is reported separately.
-  \item \textbf{Latency is not resource usage.} The reference FLOP estimate is
-        not measured latency, and peak RSS is not per-inference memory.
-\end{itemize}
-
-\section{Reproducibility statement}
-
-The repository is designed so that a fresh machine can regenerate every table
-and figure:
-
-\begin{verbatim}
-pip install -r requirements.txt
-python scripts/reproduce.py
-\end{verbatim}
-
-This runs the self-tests, the search comparison and the figure generation, and
-writes \texttt{results/reproduce\_summary.txt}. The archived benchmark table is
-committed, so no detector has to be run. Regenerating the measurements on real
-hardware is a separate, explicitly optional step
-(\texttt{scripts/benchmark\_pi.py}) that requires a Raspberry Pi and the optional
-dependencies in \texttt{requirements-benchmark.txt}.
-
+\newpage
 \begin{thebibliography}{9}
-\setlength{\itemsep}{0pt}
-\small
-\bibitem{nsc} Zhu, Zhao and Lu. \emph{Neural Spectral Capacity: Measuring and
-Designing Architectures from Network Specification Alone}.
-\bibitem{lts} Javaheripi et al. \emph{LiteTransformerSearch: Training-free NAS for
-Efficient Language Models}. NeurIPS 2022.
-\bibitem{yolo} Ultralytics. \emph{YOLOv5}.
-\bibitem{coco} Lin et al. \emph{Microsoft COCO}. ECCV 2014.
-\bibitem{mp} Marchenko and Pastur. \emph{Distribution of eigenvalues for some sets
-of random matrices}. 1967.
-\bibitem{ort} ONNX Runtime, CPU execution provider.
+\bibitem{yolo} Ultralytics. \emph{YOLOv5}, release v7.0, 2022. \url{https://github.com/ultralytics/yolov5/releases/tag/v7.0}
+\bibitem{course} CS5491 Artificial Intelligence. \emph{Neural Spectral Capacity as a Heuristic for Architecture Design}. Course project topic sheet, 2026/27A.
+\bibitem{nsc} C. Zhu, R. Zhao and Z. Lu. \emph{Neural Spectral Capacity: Measuring and Designing Architectures from Network Specification Alone}. 2026. \url{https://arxiv.org/abs/2609.23087}
+\bibitem{coco} T.-Y. Lin et al. \emph{Microsoft COCO: Common Objects in Context}. European Conference on Computer Vision, 2014. \url{https://doi.org/10.1007/978-3-319-10602-1_48}
 \end{thebibliography}
-
 \end{document}
-

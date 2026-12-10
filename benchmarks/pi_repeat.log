@@ -1,0 +1,32 @@
+==============================================================================
+Hardware benchmark
+==============================================================================
+platform   : Linux aarch64
+source tag : raspberry_pi_4b  (detected)
+configs    : 18
+images     : 40 (warm-up 2, repeats 2)
+isolation  : one subprocess per configuration (clean peak-memory reading)
+output     : /home/gene/pi_kit/benchmarks/repeat_AjBbOV/pi_repeat.csv
+  yolov5n_r320_fp32_t1          209.1 ms    102.7 MB  mAP=0.4607
+  yolov5n_r320_fp32_t2          132.2 ms    102.6 MB  mAP=0.4607
+  yolov5n_r320_fp32_t4          102.4 ms    103.1 MB  mAP=0.4607
+  yolov5n_r416_fp32_t1          340.6 ms    112.6 MB  mAP=0.4918
+  yolov5n_r416_fp32_t2          249.3 ms    112.6 MB  mAP=0.4918
+  yolov5n_r416_fp32_t4          179.1 ms    112.9 MB  mAP=0.4918
+  yolov5n_r640_fp32_t1          795.8 ms    148.3 MB  mAP=0.5193
+  yolov5n_r640_fp32_t2          487.1 ms    148.5 MB  mAP=0.5193
+  yolov5n_r640_fp32_t4          411.6 ms    148.9 MB  mAP=0.5193
+  yolov5s_r320_fp32_t1          583.3 ms    127.3 MB  mAP=0.5977
+  yolov5s_r320_fp32_t2          328.3 ms    127.5 MB  mAP=0.5977
+  yolov5s_r320_fp32_t4          271.5 ms    127.7 MB  mAP=0.5977
+  yolov5s_r416_fp32_t1         1023.9 ms    143.9 MB  mAP=0.6331
+  yolov5s_r416_fp32_t2          615.0 ms    144.2 MB  mAP=0.6331
+  yolov5s_r416_fp32_t4          464.6 ms    144.7 MB  mAP=0.6331
+  yolov5s_r640_fp32_t1         2349.7 ms    186.8 MB  mAP=0.6789
+  yolov5s_r640_fp32_t2         1343.5 ms    186.9 MB  mAP=0.6789
+  yolov5s_r640_fp32_t4         1060.3 ms    187.4 MB  mAP=0.6789
+
+wrote 18 rows to /home/gene/pi_kit/benchmarks/repeat_AjBbOV/pi_repeat.csv (source=raspberry_pi_4b)
+real 889.37
+user 1709.50
+sys 7.43
