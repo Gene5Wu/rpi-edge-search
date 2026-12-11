@@ -48,12 +48,12 @@ Figure 1. First Pi sweep. Labels give image size in pixels. The dashed line mark
 \toprule
 Best feasible development mAP@0.5 & 500 ms & 500 ms, 140 MiB\\
 \midrule
-Random, mean (SD) & .5719 (.0564) & .5406 (.0603)\\
-Greedy, mean (SD) & .5977 (.0000) & .5977 (.0000)\\
-NSC / MACs / parameters & .6331 / .6331 / .6331 & .5977 / --- / .5977\\
-Remove accuracy proxy & .4918 & .4918\\
+Random, mean (SD) & 0.5719 (0.0564) & 0.5406 (0.0603)\\
+Greedy, mean (SD) & 0.5977 (0.0000) & 0.5977 (0.0000)\\
+NSC / MACs / parameters & 0.6331 / 0.6331 / 0.6331 & 0.5977 / --- / 0.5977\\
+Remove accuracy proxy & 0.4918 & 0.4918\\
 Remove resource terms & --- & ---\\
-Exhaustive reference & .6331 & .5977\\
+Exhaustive reference & 0.6331 & 0.5977\\
 \bottomrule
 \end{tabular}\\
 Table 1. Four queries per search; the reference uses 18. A dash denotes no feasible observation. Means and SDs use successful runs among seeds 0--29. Random succeeded in 30/30 and 25/30 runs respectively.
@@ -73,8 +73,8 @@ The four-query development choices were frozen before looking up their accuracy 
 Selected YOLOv5s resolution / threads & 416 / 4 & 320 / 4\\
 Median latency, first / repeat (ms) & 467.03 / 464.58 & 261.84 / 271.51\\
 Repeat peak memory (MiB) & 144.7 & 127.7\\
-Development / held-out mAP@0.5 & .6331 / .6065 & .5977 / .5419\\
-Held-out regret & .0000 & .0000\\
+Development / held-out mAP@0.5 & 0.6331 / 0.6065 & 0.5977 / 0.5419\\
+Held-out regret & 0.0000 & 0.0000\\
 \bottomrule
 \end{tabular}\\
 Table 2. Both choices retain the best feasible accuracy on the independent panel. The two- and four-thread 320-pixel configurations tie under the joint constraint.

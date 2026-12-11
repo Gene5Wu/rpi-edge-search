@@ -52,10 +52,10 @@ The script verifies the two model hashes, prepares the original COCO val2017 ima
 
 | Panel and model | 320 px | 416 px | 640 px |
 |---|---:|---:|---:|
-| Development, YOLOv5n | .4607 | .4918 | .5193 |
-| Development, YOLOv5s | .5977 | .6331 | .6789 |
-| Holdout, YOLOv5n | .4092 | .4804 | .5448 |
-| Holdout, YOLOv5s | .5419 | .6065 | .6504 |
+| Development, YOLOv5n | 0.4607 | 0.4918 | 0.5193 |
+| Development, YOLOv5s | 0.5977 | 0.6331 | 0.6789 |
+| Holdout, YOLOv5n | 0.4092 | 0.4804 | 0.5448 |
+| Holdout, YOLOv5s | 0.5419 | 0.6065 | 0.6504 |
 
 ### Repeat the original laptop timing experiment
 
@@ -88,7 +88,7 @@ Expected result: **four A4 pages in total, including references.** This requires
 | Table 1, NSC / MACs / parameter rows | `compare_proxies.py` | `results/final/{latency,joint}/proxies.csv` |
 | Table 1, the two ablations | `run_multiseed.py --heuristic-ablations` | `results/final/{latency,joint}/multiseed.csv` |
 | Table 2, selections and held-out accuracy | `final_experiment.py` | `results/final/summary.json` |
-| §3, Spearman 1.000 / .943 / .878 | `compare_proxies.py` | `results/final/{latency,joint}/proxy_rank_correlation.csv` |
+| §3, Spearman 1.000 / 0.943 / 0.878 | `compare_proxies.py` | `results/final/{latency,joint}/proxy_rank_correlation.csv` |
 | §4, latency change 3.66 % / 24.34 %, memory 1.4 MiB | paired comparison of the two CSVs | `benchmarks/pi_repeat.csv` vs `pi4b_2gb_reference.csv` |
 | §4, held-out mAP@0.5 0.6065 / 0.5419 | `reproduce_accuracy.py` | `results/accuracy/holdout/accuracy_detail.json` (reference: `benchmarks/holdout_accuracy.json`) |
 | §4, 889.37 s physical sweep | measured once on the device | `benchmarks/pi_repeat.log` |
