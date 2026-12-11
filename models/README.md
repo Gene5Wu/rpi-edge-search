@@ -1,42 +1,10 @@
-# Models
+# Measured detectors
 
-This directory holds the exported ONNX models. **Nothing here is committed** —
-`models/*.onnx` and `models/*.pt` are ignored by Git, because the core
-experiment does not need them.
+`measured/` contains the two dynamic-resolution FP32 ONNX graphs used for the reported measurements. They are included in an ordinary Git clone. The accuracy runner checks their SHA-256 hashes before inference.
 
-## Do I need anything here?
-
-| Task | Needs a model? |
+| File | SHA-256 |
 |---|---|
-| Reproducing the search results, tables and figures | **No** — they run from `benchmarks/*.csv` |
-| Regenerating latency/memory on a Raspberry Pi | Yes |
+| yolov5n_fp32.onnx | 8ffc2ac1e11edcfed7aa5c7321b1eba6c0ef21ac706663a74f983678b1d7688e |
+| yolov5s_fp32.onnx | 9bffdefd262dc106f027b2774374285aee67f2b8bfe08694f2f348d4af53a26c |
 
-## Producing the ONNX files
-
-```bash
-pip install ultralytics          # heavy, optional
-python models/download_models.py --dry-run
-python models/download_models.py --variants yolov5n yolov5s yolov5m
-```
-
-That writes:
-
-```text
-models/yolov5n_fp32.onnx
-models/yolov5s_fp32.onnx
-models/yolov5m_fp32.onnx
-```
-
-The exports use **dynamic axes**, so one file serves every input resolution in
-the search space (320 / 416 / 640).
-
-## Naming convention
-
-`scripts/benchmark_pi.py` looks for `{model}_{precision}.onnx`, e.g.
-`yolov5s_fp32.onnx` and `yolov5s_int8.onnx`.
-
-## INT8
-
-INT8 requires a quantised export with a calibration dataset. It is treated as an
-**extension**: the core comparison is defined on FP32, and INT8 rows are added
-only once they can be produced reproducibly. Do not hand-write INT8 numbers.
+The pretrained classic YOLOv5 checkpoints are by Ultralytics. The repository's `download_models.py` documents the original PyTorch Hub loading and ONNX export procedure. The exact Hub revision used for export was not recorded. The measured exports avoid this dependency for reproduction. Upstream sources: [YOLOv5 v7.0 weights and source](https://github.com/ultralytics/yolov5/releases/tag/v7.0) and [YOLOv5 Hub implementation](https://github.com/ultralytics/yolov5). The upstream v7.0 and locally cached Hub license texts are included alongside the graphs.

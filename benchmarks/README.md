@@ -10,10 +10,12 @@ detector has to be run.
 | File | Content |
 |---|---|
 | `synthetic_demo.csv` | Generated placeholder, **not** measurements. Used only to exercise the pipeline end to end. |
-| `pi4b_2gb_reference.csv` | Real Raspberry Pi 4B / 2 GB measurements (added once the hardware run is done). |
+| `pi4b_2gb_reference.csv` | Real Raspberry Pi 4B / 2 GB measurements (first sweep). |
 
 Rows from different sources may be concatenated **only** if they never share a
 `config_id`; the loader rejects duplicates.
+
+The repeated Pi sweep is in `pi_repeat.csv`; its wall time is in `pi_repeat.log`. The separate Windows CPU run is in `laptop_fp32.csv`. Each compressed annotation file contains the corresponding subset of the original [COCO](https://cocodataset.org/#download) val2017 instance annotations, including source metadata and image license identifiers. COCO annotations are distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); image licenses are listed by COCO. The accuracy runner reads the published manifests and obtains JPEGs from the COCO image bucket.
 
 ## Schema
 
@@ -28,7 +30,7 @@ Rows from different sources may be concatenated **only** if they never share a
 | `latency_median_ms` | float | Median wall-clock latency per image |
 | `latency_p95_ms` | float | 95th percentile latency |
 | `memory_mb` | float | Peak process memory during inference |
-| `num_images` | int | Number of images the accuracy was measured on |
+| `num_images` | int | Number of input images supplied for timing, including warm-up images |
 | `source` | string | `synthetic`, `raspberry_pi_4b`, or `laptop` |
 | `notes` | string | Free text (optional) |
 

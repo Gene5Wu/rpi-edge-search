@@ -1,27 +1,71 @@
 # Resource-aware search for edge vision configurations
 
-CS5491 Artificial Intelligence. Given four hardware queries, which YOLOv5 configuration should a Raspberry Pi 4B deploy under a 500 ms median inference limit, with or without a 140 MB peak-process-memory limit? The report studies 18 measured FP32 configurations. The detector weights are pretrained. Only development measurements are available to the simulated evaluator during search. A disjoint COCO image panel and a second hardware sweep assess the final choices.
+CS5491 Artificial Intelligence. Given four hardware queries, which YOLOv5 configuration should a Raspberry Pi 4B deploy under a 500 ms median inference limit, with or without a 140 MiB peak-process-memory limit? The report studies 18 measured FP32 configurations. The detector weights are pretrained. Only development measurements are available to the simulated evaluator during search. A disjoint COCO image panel and a second hardware sweep assess the final choices.
 
 [Final report (PDF)](report/final_report.pdf) · [Report source](report/final_report.tex)
 
-## Reproduce the report on a laptop
+## Start here: reproduce the final project on a laptop
 
-Everything in the report is regenerated from archived measurements: no GPU, no detector and no Raspberry Pi are needed. The only requirements are Python 3.11 (tested with 3.11.7) and, for the PDF, XeLaTeX with Times New Roman installed.
+Run the commands from the repository root. Use 64-bit Python 3.11 and Git. The first run needs internet for Python packages and COCO JPEGs. Both measured FP32 ONNX files and the COCO annotation subsets are included. No training, GPU, API account or Raspberry Pi is required for steps 1–3.
 
-### One command
+### 1. Clone and install
 
-```sh
-python -m venv .venv
-# Linux/macOS:        source .venv/bin/activate
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-lock.txt
+On Windows PowerShell:
 
-python scripts/reproduce_all.py
+```powershell
+git clone https://github.com/Gene5Wu/rpi-edge-search.git
+cd rpi-edge-search
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+$env:PYTHONUTF8 = "1"
+python -m pip install -r requirements-laptop.txt
 ```
 
-This runs the analysis, checks that every value the report quotes still reproduces, and prints the remaining steps. It takes roughly 15 seconds after installation and does **not** build the PDF: LaTeX is not part of the Python environment, so that step is left to you. Add `--self-check` to also run the numerical and evaluator test suite.
+On Linux or macOS with a compatible CPython 3.11 wheel for each dependency:
 
-If a quoted value drifts, the script prints `FAIL` for that value and exits non-zero rather than quietly producing numbers that disagree with the prose.
+```sh
+git clone https://github.com/Gene5Wu/rpi-edge-search.git
+cd rpi-edge-search
+python3.11 -m venv .venv
+. .venv/bin/activate
+export PYTHONUTF8=1
+python -m pip install -r requirements-laptop.txt
+```
+
+To reproduce a graded revision, run `git checkout <submitted-commit>` in the cloned directory, substituting the hash on Canvas. If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` in place of `python` for installation and all Python commands below.
+
+### 2. Regenerate Figure 1, Tables 1–2 and the search comparisons
+
+```sh
+python scripts/reproduce_all.py --self-check
+```
+
+This reads both archived Pi sweeps and held-out accuracies, regenerates the plot and numerical tables, and checks six headline values and the evaluator self-checks. Allow roughly a minute after installation. The PDF uses the regenerated figure; its typeset tables can be checked against the files listed below.
+
+### 3. Re-evaluate both accuracy panels from images
+
+```sh
+python scripts/reproduce_accuracy.py
+```
+
+The script verifies the two model hashes, prepares the original COCO val2017 images, runs both detectors at 320, 416 and 640 pixels, and compares each mAP@0.5 with the archive at four decimal places. It caches JPEGs in `data/development/images` and `data/holdout/images`. For existing val2017 JPEGs, add `--development-images PATH --holdout-images PATH`; the paths may point to the same full val2017 directory. Each panel has 100 images; the respective annotation counts are 714 and 746. Budget a few minutes for inference on the original laptop, plus downloads. The expected final line is `Verified 12/12 mAP50 values on two 100-image panels.` Detector outputs are in `results/accuracy/{development,holdout}/accuracy_detail.json`.
+
+| Panel and model | 320 px | 416 px | 640 px |
+|---|---:|---:|---:|
+| Development, YOLOv5n | .4607 | .4918 | .5193 |
+| Development, YOLOv5s | .5977 | .6331 | .6789 |
+| Holdout, YOLOv5n | .4092 | .4804 | .5448 |
+| Holdout, YOLOv5s | .5419 | .6065 | .6504 |
+
+### Repeat the original laptop timing experiment
+
+After step 3, run:
+
+```sh
+python scripts/benchmark_pi.py --source laptop --models-dir models/measured --images-dir data/development/images --accuracy-json results/accuracy/development/accuracy_map50.json --models yolov5n yolov5s --precisions fp32 --num-images 60 --warmup 2 --repeats 2 --out results/laptop_new.csv
+```
+
+Expect 18 rows and 116 timed inferences per configuration, using 1, 2 and 4 CPU threads. Allow a few minutes. Compare the schema and configuration IDs against `benchmarks/laptop_fp32.csv`. Latency and memory depend on the measuring machine. The final report's deployment limits use the two Raspberry Pi CSVs.
 
 ### Build the PDF
 
@@ -45,8 +89,8 @@ Expected result: **four A4 pages in total, including references.** This requires
 | Table 1, the two ablations | `run_multiseed.py --heuristic-ablations` | `results/final/{latency,joint}/multiseed.csv` |
 | Table 2, selections and held-out accuracy | `final_experiment.py` | `results/final/summary.json` |
 | §3, Spearman 1.000 / .943 / .878 | `compare_proxies.py` | `results/final/{latency,joint}/proxy_rank_correlation.csv` |
-| §4, latency change 3.66 % / 24.34 %, memory 1.4 MB | computed in `final_experiment.py` | `benchmarks/pi_repeat.csv` vs `pi4b_2gb_reference.csv` |
-| §4, held-out mAP@0.5 0.6065 / 0.5419 | `run_holdout.py` | `benchmarks/holdout_accuracy.json` |
+| §4, latency change 3.66 % / 24.34 %, memory 1.4 MiB | paired comparison of the two CSVs | `benchmarks/pi_repeat.csv` vs `pi4b_2gb_reference.csv` |
+| §4, held-out mAP@0.5 0.6065 / 0.5419 | `reproduce_accuracy.py` | `results/accuracy/holdout/accuracy_detail.json` (reference: `benchmarks/holdout_accuracy.json`) |
 | §4, 889.37 s physical sweep | measured once on the device | `benchmarks/pi_repeat.log` |
 | §4, replay cost ≈ 0.1 ms | timed in `final_experiment.py` | `results/final/summary.json` |
 
@@ -71,14 +115,12 @@ Random/greedy accuracy and regret are conditional on finding a feasible configur
 
 ## Measurement provenance
 
-Two kinds of measurement were combined, and they were taken on different machines.
+| Role | Hardware and software |
+|---|---|
+| Laptop for accuracy, search replay and laptop timing | HP OMEN by HP Gaming Laptop 16-wf0xxx (firmware-reported model family), Intel Core i9-13900HX, 16 GB RAM, Windows 11 Home (64-bit; build 26200 at verification). The installed NVIDIA GeForce RTX 4060 Laptop GPU was unused. Original detector inference used Python 3.11.7 and ONNX Runtime 1.18.1 with CPUExecutionProvider. |
+| Target for latency and peak memory | Raspberry Pi 4 Model B, 2 GB RAM, 64-bit Linux (aarch64). The archived CSVs record the architecture; the exact OS release, Python and ONNX Runtime versions on the board were not recorded. |
 
-**Detection accuracy** was evaluated on the author's laptop, from ONNX Runtime inference on the fixed COCO image panels. Accuracy does not depend on which CPU runs the inference, because the models, images and preprocessing are identical, so each accuracy value is shared across thread settings.
-
-**Latency and peak memory** were measured on the target device, a **Raspberry Pi 4 Model B with 2 GB of RAM**, running **64-bit Raspberry Pi OS** (`Linux aarch64`, as recorded by the measurement script). Both archived sweeps on that board were performed by the author. Each configuration ran in its own process, so a large model could not inflate the reading taken after it.
-
-`scripts/benchmark_pi.py` records the exact device model, operating system, Python and onnxruntime versions of the measuring machine in the CSV `notes` column. The two archived sweeps were collected before that field existed, so their notes record only `Linux aarch64`; a future sweep will carry the full string automatically. Model accuracy, by contrast, was produced with the ONNX exports described below.
-
+Each model/resolution pair was evaluated once per image panel on the laptop. Thread-count configurations reuse that accuracy by design. Both Pi sweeps used a separate process per configuration. Pi memory values use the Linux process high-water mark in MiB (the archived column is named `memory_mb`).
 
 ## Data and implementation
 
@@ -88,32 +130,12 @@ Two kinds of measurement were combined, and they were taken on different machine
 - `scripts/run_multiseed.py` implements the random/greedy comparisons and ablations. `compare_proxies.py` replaces the accuracy proxy while preserving the search policy. `final_experiment.py` runs both, joins the independent measurements by configuration, and plots the physical measurements.
 - For numerical and evaluator self-checks run `python scripts/reproduce.py --table benchmarks/pi4b_2gb_reference.csv --precisions fp32 --max-latency 500` (roughly 10–60 seconds). The unqualified legacy reproduce command uses synthetic data for pipeline development.
 
-## Optional: regenerate the underlying measurements
+## Optional: repeat the physical Raspberry Pi sweep
 
-The archives above are sufficient to reproduce the report. To collect new measurements, use a separate Python 3.11 environment with `pip install -r requirements-benchmark.txt` and `pip install PyYAML`. Obtain the [classic YOLOv5 v7.0](https://github.com/ultralytics/yolov5/releases/tag/v7.0) n and s FP32 dynamic-resolution ONNX exports. For example, in a separate export environment with PyTorch, check out the upstream v7.0 source and run from that checkout:
-
-```sh
-pip install -r requirements.txt
-pip install onnx
-python export.py --weights yolov5n.pt yolov5s.pt --include onnx --dynamic --opset 12 --device cpu
-```
-
-Place the two exports in this project's `models/` as `yolov5n_fp32.onnx` and `yolov5s_fp32.onnx`. Export and download times vary with the environment. The project's archived measurements used classic v7 weights. Quantized models and v5u checkpoints change the experiment.
-
-From this project's root in the benchmark environment:
+Copy the two ONNX files from `models/measured/`, the prepared development images and `results/accuracy/development/accuracy_map50.json` to the same relative paths on the Pi. Use the repository code with a compatible 64-bit Python environment containing ONNX Runtime, OpenCV, NumPy and PyYAML. Run from the project root:
 
 ```sh
-python scripts/prepare_coco_subset.py --num-images 100
-python scripts/evaluate_accuracy.py --data data/coco_subset --models yolov5n yolov5s --resolutions 320 416 640 --precision fp32 --conf 0.001 --iou 0.65 --out results/accuracy
-python scripts/run_holdout.py
+time -p python scripts/benchmark_pi.py --models-dir models/measured --images-dir data/development/images --accuracy-json results/accuracy/development/accuracy_map50.json --models yolov5n yolov5s --precisions fp32 --num-images 40 --warmup 2 --repeats 2 --out results/pi_new.csv
 ```
 
-The data preparation step downloads COCO annotations and the first 100 images sorted by ID. Confirm 100 development images and 714 annotations. The holdout driver uses positions 101–200, checks disjointness, downloads missing images and evaluates the six configurations. Expect 100 images, 746 annotations and six results in `data/holdout/accuracy_detail.json`. Model evaluation takes on the order of a minute per panel on the original laptop, plus downloads. The raw accuracy and hardware measurements may vary with software and hardware. No training step is used.
-
-On a 64-bit Raspberry Pi 4B (2 GB), install the measurement dependencies (`onnxruntime`, `opencv-python`, `numpy<2`, `PyYAML` in a compatible Python environment). Copy the two models, development images and `results/accuracy/accuracy_map50.json` from the laptop. From the repository root run:
-
-```sh
-time -p python scripts/benchmark_pi.py --models-dir models --images-dir data/coco_subset/images --accuracy-json results/accuracy/accuracy_map50.json --models yolov5n yolov5s --precisions fp32 --num-images 40 --warmup 2 --repeats 2 --out results/pi_new.csv
-```
-
-This writes 18 rows. Each configuration gets its own process and 76 timed session calls. Repeat the command with a distinct output path for a second sweep. The measured repeat took 14 min 49 s. Preprocessing and postprocessing are outside the timer; peak memory is the per-process high-water mark.
+This writes 18 rows, with 76 timed inferences per configuration. Repeat with a distinct output path for a second sweep. The archived repeat took 14 min 49 s. Each timer covers a single inference; image loading and postprocessing are outside the timer.

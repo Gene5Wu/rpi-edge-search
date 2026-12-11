@@ -35,18 +35,18 @@ Maxima use the specifications of the 18 candidates. The soft penalty separates o
 
 \textbf{Query policy.} Start at the highest-scoring candidate. After each query add unseen neighbors one step away along one axis and query the frontier member with the highest score. Measurements update the best feasible incumbent. The ordering rule stays fixed. Random search samples without replacement. Greedy starts at the middle candidate in enumeration order, evaluates neighbors and can restart. MAC and parameter-count variants replace \(Q\) within the same best-first rule. Two ablations remove either the accuracy term or all hard and soft resource terms. All methods share the measured pool, cached evaluator and query budgets. Only the offline oracle requires all outcomes.
 
-\textbf{Measurement.} Detection accuracy is COCO bounding-box mAP at IoU 0.5 \cite{coco}. The first 100 val2017 images in ascending ID order form the development panel (714 annotations); the next 100 form the independent panel (746). Laptop evaluation uses letterboxing, confidence threshold 0.001 and per-class NMS at IoU 0.65. Each model--resolution accuracy value is shared across thread settings. Accuracy and hardware cost were measured on different machines: accuracy from ONNX Runtime inference on the laptop, latency and memory from the target device, a Raspberry Pi 4 Model B with 2 GB of RAM running 64-bit Raspberry Pi OS (Linux aarch64). On that board each configuration runs in a fresh process at batch size one. Two of 40 images warm up the session. Each remaining image is timed twice. The 76 timings measure ONNX inference on resized square tensors, excluding image loading, preprocessing and postprocessing. Memory is the process high-water mark.
+\textbf{Measurement.} Detection accuracy is COCO bounding-box mAP at IoU 0.5 \cite{coco}. The first 100 val2017 images in ascending ID order form the development panel (714 annotations); the next 100 form the independent panel (746). Laptop evaluation uses letterboxing, confidence threshold 0.001 and per-class NMS at IoU 0.65. Each model--resolution accuracy value is shared across thread settings. Accuracy and hardware cost were measured on different machines: accuracy from ONNX Runtime 1.18.1 on the Intel Core i9-13900HX laptop CPU, latency and memory from the target device, a Raspberry Pi 4 Model B with 2 GB of RAM running 64-bit Linux (aarch64). On that board each configuration runs in a fresh process at batch size one. Two of 40 images warm up the session. Each remaining image is timed twice. The 76 timings measure ONNX inference on resized square tensors, excluding image loading, preprocessing and postprocessing. Memory is the process high-water mark.
 
 \section*{3 \quad What four queries buy}
-Eleven deployments satisfy the 500 ms median ceiling. Adding a 140 MB memory ceiling leaves eight. I chose the latter ceiling after inspecting development measurements to study a binding memory constraint. Each segment in Figure 1 connects thread settings with the same accuracy. The 416-pixel YOLOv5s segment crosses the deadline.
-\begin{center}
+Eleven deployments satisfy the 500 ms median ceiling. Adding a 140 MiB memory ceiling leaves eight. I chose the latter ceiling after inspecting development measurements to study a binding memory constraint. Each segment in Figure 1 connects thread settings with the same accuracy. The 416-pixel YOLOv5s segment crosses the deadline.
+\par\noindent\begin{minipage}{\linewidth}\centering
 \includegraphics[width=0.94\linewidth,height=5.4cm,keepaspectratio]{../results/final/deployment.pdf}\\
 Figure 1. First Pi sweep. Labels give image size in pixels. The dashed line marks the median-latency ceiling.
-\end{center}
+\end{minipage}\par
 \begin{center}
 \begin{tabular}{lrr}
 \toprule
-Best feasible development mAP@0.5 & 500 ms & 500 ms, 140 MB\\
+Best feasible development mAP@0.5 & 500 ms & 500 ms, 140 MiB\\
 \midrule
 Random, mean (SD) & .5719 (.0564) & .5406 (.0603)\\
 Greedy, mean (SD) & .5977 (.0000) & .5977 (.0000)\\
@@ -68,11 +68,11 @@ The four-query development choices were frozen before looking up their accuracy 
 \begin{center}
 \begin{tabular}{lrr}
 \toprule
- & 500 ms & 500 ms, 140 MB\\
+ & 500 ms & 500 ms, 140 MiB\\
 \midrule
 Selected YOLOv5s resolution / threads & 416 / 4 & 320 / 4\\
 Median latency, first / repeat (ms) & 467.03 / 464.58 & 261.84 / 271.51\\
-Repeat peak memory (MB) & 144.7 & 127.7\\
+Repeat peak memory (MiB) & 144.7 & 127.7\\
 Development / held-out mAP@0.5 & .6331 / .6065 & .5977 / .5419\\
 Held-out regret & .0000 & .0000\\
 \bottomrule
@@ -80,11 +80,11 @@ Held-out regret & .0000 & .0000\\
 Table 2. Both choices retain the best feasible accuracy on the independent panel. The two- and four-thread 320-pixel configurations tie under the joint constraint.
 \end{center}
 
-\textbf{Hardware variability.} Across 18 paired configurations, the median absolute percentage change in median latency was 3.66\%. The largest change was YOLOv5n at 416 pixels with two threads, from 200.48 to 249.27 ms (+24.34\%). Peak memory changed by at most 1.4 MB. The two sweeps classified exactly the same configurations as feasible at both ceilings. For the selected 416-pixel detector, repeat p95 latency was 498.70 ms. A deployment with a tail-latency requirement would therefore have substantially less margin than the median suggests.
+\textbf{Hardware variability.} Across 18 paired configurations, the median absolute percentage change in median latency was 3.66\%. The largest change was YOLOv5n at 416 pixels with two threads, from 200.48 to 249.27 ms (+24.34\%). Peak memory changed by at most 1.4 MiB. The two sweeps classified exactly the same configurations as feasible at both ceilings. For the selected 416-pixel detector, repeat p95 latency was 498.70 ms. A deployment with a tail-latency requirement would therefore have substantially less margin than the median suggests.
 
 \textbf{Evaluation cost.} The repeat device sweep took 889.37 s wall time to measure latency and memory. Accuracy had already been evaluated on the laptop. A four-query table replay took about 0.1 ms per run on the laptop at either ceiling (median of 100 runs after one warm-up, scorer and table initialized). This measures simulation overhead. Physical deployment savings depend on which candidates are measured and what calibration the target device requires.
 
-\textbf{Limits and conclusion.} The independent panel also reverses one pair: YOLOv5n at 640 rises from .5193 to .5448, while YOLOv5s at 320 falls from .5977 to .5419. The former exceeds 140 MB in both hardware sweeps, explaining why this reversal leaves the joint optimum intact. The pool contains six distinct detector--resolution accuracy values, two related architectures and one Pi. Two fixed image panels provide limited evidence about other domains. The architecture score treats layers independently, and the memory prior underestimates the footprint of the first three joint-constraint queries. A high-ranked candidate can therefore consume scarce evaluations before any feasible option is found. In this experiment four queries recovered both measured optima, while the benefit over simpler proxies depended on the resource ceiling. Further evaluation on additional architectures and devices with application-defined limits would test how broadly these selections transfer.
+\textbf{Limits and conclusion.} The independent panel also reverses one pair: YOLOv5n at 640 rises from .5193 to .5448, while YOLOv5s at 320 falls from .5977 to .5419. The former exceeds 140 MiB in both hardware sweeps, explaining why this reversal leaves the joint optimum intact. The pool contains six distinct detector--resolution accuracy values, two related architectures and one Pi. Two fixed image panels provide limited evidence about other domains. The architecture score treats layers independently, and the memory prior underestimates the footprint of the first three joint-constraint queries. A high-ranked candidate can therefore consume scarce evaluations before any feasible option is found. In this experiment four queries recovered both measured optima, while the benefit over simpler proxies depended on the resource ceiling. Further evaluation on additional architectures and devices with application-defined limits would test how broadly these selections transfer.
 
 \begin{thebibliography}{9}
 \bibitem{yolo} Ultralytics. \emph{YOLOv5}, release v7.0, 2022. \url{https://github.com/ultralytics/yolov5/releases/tag/v7.0}

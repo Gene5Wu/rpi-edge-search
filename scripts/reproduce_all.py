@@ -121,7 +121,7 @@ def verify() -> dict:
         print(f"\n  {failed} value(s) differ from the report. Do not submit a PDF "
               f"built from this run.", file=sys.stderr)
         raise SystemExit(1)
-    print("  all quoted values reproduced")
+    print("  all six headline values reproduced")
     return summary
 
 
