@@ -8,7 +8,8 @@
 \begin{document}
 \begin{center}
 {\bfseries Resource-Aware Heuristic Search for Edge Vision Deployment Configuration Selection}\\
-Junyu Wu \quad CS5491 Artificial Intelligence
+Junyu Wu (72655994) \quad CS5491 Artificial Intelligence\\
+\url{https://github.com/Gene5Wu/rpi-edge-search}
 \end{center}
 \section*{1 \quad A deployment decision under a query budget}
 A detector can meet its accuracy target on a laptop and still miss an inference deadline on an edge device. Increasing input resolution preserves fine detail but increases computation and activation memory. Increasing the CPU thread count can recover some latency without changing the detector. On the Raspberry Pi in this study, YOLOv5s at 416 pixels takes 1,019 ms with one thread and 467 ms with four. Under a 500 ms median-latency ceiling, a change in thread count alone determines whether the configuration is deployable.
